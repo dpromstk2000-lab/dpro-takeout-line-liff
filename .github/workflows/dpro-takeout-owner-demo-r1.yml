@@ -1,0 +1,251 @@
+name: DPRO TAKEOUT independent owner DEMO R1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dpro-takeout-owner-demo-r1.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: dpro-takeout-owner-demo-r1
+  cancel-in-progress: false
+jobs:
+  verify-and-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser QA
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Generate isolated owner and verify before commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          B="$RUNNER_TEMP/takeout-demo"
+          mkdir -p "$B"
+          cat > "$B/mock.js" <<'DPRO_TAKEOUT_EOF_0'
+          // Independent, memory-only demo. No browser storage or network.
+          const demoStatuses = ['received','confirmed','cooking_wait','cooking','ready','picked_up','contact_required','cancelled','no_show'];
+          const demoStatusNames = Object.fromEntries(demoStatuses.map((s,i)=>[s,['未確認','確認済み','調理待ち','調理中','受取待ち','受取済み','連絡待ち','キャンセル','未受取'][i]]));
+          const demoChannels = {line:'LINE',phone:'電話',counter:'店頭'};
+          function demoToday(now=new Date()) { return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now); }
+          function demoValidDate(date) { if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false; const d=new Date(date+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===date; }
+          function demoFutureSlot(date,time,now=Date.now()) {return demoValidDate(date)&&/^(?:[01]\d|2[0-3]):(?:00|30)$/.test(time)&&new Date(`${date}T${time}:00+09:00`).getTime()>Number(now);}
+          function demoCreate(now=new Date()) {
+           const shop={shop_name:'DEMO テイクアウト店',accepting:true,open:'09:00',close:'19:00',limit:6};
+           const products=[{id:'p1',name:'彩り日替わり弁当',price:780,points:4,visible:true,soldOut:false},{id:'p2',name:'特製からあげ弁当',price:720,points:5,visible:true,soldOut:false},{id:'p3',name:'野菜カレー',price:680,points:3,visible:true,soldOut:false},{id:'p4',name:'だし巻き玉子',price:420,points:2,visible:true,soldOut:false}];
+           const today=demoToday(now);let counter=6;
+           const orders=['received','confirmed','cooking_wait','cooking','ready','picked_up'].map((status,i)=>{const p=products[i%products.length],quantity=i===2?2:1,source=['line','phone','counter'][i%3];return {id:`demo-${i+1}`,order_number:`T-DEMO-${String(i+1).padStart(3,'0')}`,customer_name:`サンプル ${String.fromCharCode(65+i)}`,phone:'',normalized_phone:'',pickup_date:today,pickup_time:['11:00','11:30','12:00','12:30','13:00','13:30'][i],status,status_label:demoStatusNames[status],order_source:source,channel_label:demoChannels[source],total_amount:p.price*quantity,total_cooking_points:p.points*quantity,payment_method:'店頭支払い',customer_note:'',updated_at:now.toISOString(),items:[{product_name:p.name,quantity,line_total:p.price*quantity,option_summary:''}]};});
+           function snapshot(date){const list=orders.filter(o=>o.pickup_date===date).sort((a,b)=>a.pickup_time.localeCompare(b.pickup_time));const summary=Object.fromEntries(demoStatuses.map(s=>[s,0]));summary.total=list.length;for(const o of list)summary[o.status]++;return {ok:true,orders:JSON.parse(JSON.stringify(list)),summary};}
+           function update(id,status,note=''){const o=orders.find(x=>x.id===id);if(!o||!demoStatuses.includes(status))throw Error('注文または状態が正しくありません。');if(['picked_up','cancelled','no_show'].includes(o.status)&&o.status!==status)throw Error('完了した注文はこのDEMOでは変更できません。');o.status=status;o.status_label=demoStatusNames[status];o.updated_at=new Date().toISOString();if(note)o.customer_note=String(note).slice(0,300);return {ok:true,order_number:o.order_number,status,status_label:o.status_label};}
+           function slots(date,clock=Date.now()){if(!shop.accepting||!demoValidDate(date))return [];const out=[];for(let m=0;m<1440;m+=30){const t=`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;if(t<shop.open||t>=shop.close||!demoFutureSlot(date,t,clock))continue;const used=orders.filter(o=>o.pickup_date===date&&o.pickup_time===t&&!['cancelled','no_show'].includes(o.status)).length;if(used<shop.limit)out.push(t);}return out;}
+           function add({source,productId,quantity,date,time,name},clock=Date.now()){if(!Object.hasOwn(demoChannels,source)||!shop.accepting||!slots(date,clock).includes(time))throw Error('受付中の未来の30分枠を選択してください。');const p=products.find(x=>x.id===productId&&x.visible&&!x.soldOut);quantity=Number(quantity);if(!p||!Number.isInteger(quantity)||quantity<1||quantity>20||!String(name||'').trim())throw Error('商品・数量・架空のお名前を確認してください。');const n=++counter;const o={id:`demo-${n}`,order_number:`T-DEMO-${String(n).padStart(3,'0')}`,customer_name:String(name).trim().slice(0,60),phone:'',normalized_phone:'',pickup_date:date,pickup_time:time,status:'received',status_label:demoStatusNames.received,order_source:source,channel_label:demoChannels[source],total_amount:p.price*quantity,total_cooking_points:p.points*quantity,payment_method:'店頭支払い',customer_note:'',updated_at:new Date(clock).toISOString(),items:[{product_name:p.name,quantity,line_total:p.price*quantity,option_summary:''}]};orders.push(o);return o;}
+           function saveProduct(id,values){const p=products.find(x=>x.id===id);const price=Number(values.price),points=Number(values.points);if(!p||!String(values.name).trim()||!Number.isInteger(price)||price<0||price>100000||!Number.isInteger(points)||points<1||points>100)throw Error('商品名・価格・調理ポイントを確認してください。');Object.assign(p,{name:String(values.name).trim().slice(0,80),price,points,visible:!!values.visible,soldOut:!!values.soldOut});return p;}
+           function saveSettings(v){const limit=Number(v.limit);if(!String(v.shop_name).trim()||! /^(?:[01]\d|2[0-3]):(?:00|30)$/.test(v.open)||! /^(?:[01]\d|2[0-3]):(?:00|30)$/.test(v.close)||v.open>=v.close||!Number.isInteger(limit)||limit<1||limit>50)throw Error('店舗名・30分単位の営業時間・受付上限を確認してください。');Object.assign(shop,{shop_name:String(v.shop_name).trim().slice(0,80),open:v.open,close:v.close,limit,accepting:!!v.accepting});return shop;}
+           return {shop,products,orders,snapshot,update,slots,add,saveProduct,saveSettings};
+          }
+          DPRO_TAKEOUT_EOF_0
+          cat > "$B/ui.js" <<'DPRO_TAKEOUT_EOF_1'
+                let demo=demoCreate();
+                let demoMode='owner';
+                const byId=id=>document.getElementById(id);
+                const dlg=byId('demoDialog');
+                const fields=byId('demoFields');
+                const demoMsg=byId('demoMessage');
+                function demoOpen(kind){
+                  if(state.adminKey!=='1234')return;
+                  demoMode=kind;demoMsg.textContent='';
+                  byId('demoTitle').textContent={reception:'電話・店頭受付（模擬）',customer:'お客様の注文体験（簡易模擬）',products:'商品管理（模擬）',settings:'店舗設定（模擬）',guide:'操作ガイド'}[kind];
+                  byId('demoSubmit').hidden=kind==='guide';
+                  if(kind==='reception'||kind==='customer'){
+                    const tomorrow=new Date(Date.now()+86400000),date=demoToday(tomorrow);
+                    fields.innerHTML=`<p>架空注文のみ登録します。実在する個人情報は入力しないでください。写真・商品オプション・決済はこの簡易DEMOの対象外です。</p><label>受付方法<select id="demoSource" ${kind==='customer'?'disabled':''}><option value="${kind==='customer'?'line':'phone'}">${kind==='customer'?'LINE':'電話'}</option>${kind==='customer'?'':'<option value="counter">店頭</option>'}</select></label><label>架空のお名前<input id="demoName" required maxlength="60" value="サンプル 新規"></label><label>受取日<input id="demoDate" type="date" required min="${demoToday()}" value="${date}"></label><label>30分受取枠<select id="demoTime" required></select></label><label>商品<select id="demoProduct" required></select></label><label>数量<input id="demoQuantity" type="number" min="1" max="20" step="1" required value="1"></label><p id="demoAmount"></p>`;
+                    byId('demoProduct').innerHTML=demo.products.filter(p=>p.visible&&!p.soldOut).map(p=>`<option value="${p.id}">${escapeHtml(p.name)}（${formatYen(p.price)}）</option>`).join('');
+                    const slots=()=>{byId('demoTime').innerHTML=demo.slots(byId('demoDate').value).map(t=>`<option>${t}</option>`).join('');if(!byId('demoTime').options.length)demoMsg.textContent='受付可能な枠がありません。';else demoMsg.textContent='';};
+                    const price=()=>{const p=demo.products.find(x=>x.id===byId('demoProduct').value);byId('demoAmount').textContent=p?`合計 ${formatYen(p.price*Number(byId('demoQuantity').value||0))} ／ 調理ポイント ${p.points*Number(byId('demoQuantity').value||0)}`:'受付可能な商品がありません。';};
+                    byId('demoDate').addEventListener('change',slots);byId('demoProduct').addEventListener('change',price);byId('demoQuantity').addEventListener('input',price);slots();price();
+                  }else if(kind==='products'){
+                    fields.innerHTML=`<p>商品名・価格・調理ポイント・公開・売り切れを模擬保存します。写真のアップロードは行いません。</p><label>商品<select id="demoEditProduct">${demo.products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('')}</select></label><label>商品名<input id="demoProductName" required maxlength="80"></label><label>価格（円）<input id="demoPrice" type="number" required min="0" max="100000" step="1"></label><label>調理ポイント<input id="demoPoints" type="number" required min="1" max="100" step="1"></label><label class="demo-check"><input id="demoVisible" type="checkbox">公開する</label><label class="demo-check"><input id="demoSold" type="checkbox">売り切れ</label>`;
+                    const fill=()=>{const p=demo.products.find(x=>x.id===byId('demoEditProduct').value);byId('demoProductName').value=p.name;byId('demoPrice').value=p.price;byId('demoPoints').value=p.points;byId('demoVisible').checked=p.visible;byId('demoSold').checked=p.soldOut;};byId('demoEditProduct').addEventListener('change',fill);fill();
+                  }else if(kind==='settings'){
+                    fields.innerHTML=`<p>この模擬設定は新規の架空注文にのみ反映されます。実店舗の営業設定には接続しません。</p><label>店舗名<input id="demoShopName" required maxlength="80"></label><label>受付開始（30分単位）<input id="demoOpen" type="time" step="1800" required></label><label>受付終了（30分単位）<input id="demoClose" type="time" step="1800" required></label><label>1枠の注文上限（件）<input id="demoLimit" type="number" min="1" max="50" required></label><label class="demo-check"><input id="demoAccepting" type="checkbox">注文受付中</label><p>休業日・曜日別枠・調理能力の詳細設定は既存実運用画面で対応します。</p>`;
+                    byId('demoShopName').value=demo.shop.shop_name;byId('demoOpen').value=demo.shop.open;byId('demoClose').value=demo.shop.close;byId('demoLimit').value=demo.shop.limit;byId('demoAccepting').checked=demo.shop.accepting;
+                  }else{fields.innerHTML='<p>左メニューから注文一覧、厨房進行、電話・店頭受付、商品管理、店舗設定を確認できます。</p><p>集計カードを選択すると該当注文に絞り込まれます。「全注文に戻る」で元の一覧へ戻ります。厨房進行は注文一覧の状態フィルターで操作します。</p><p>架空の注文は同じ画面内で反映します。LINE文面はコピー例だけで、送信・決済・本番API通信はありません。再読み込み・DEMO終了で初期状態に戻ります。</p>';}
+                  if(!dlg.open)dlg.showModal();
+                }
+                byId('demoForm').addEventListener('submit',async e=>{e.preventDefault();demoMsg.textContent='';try{
+                  if(demoMode==='reception'||demoMode==='customer'){
+                    const o=demo.add({source:byId('demoSource').value,productId:byId('demoProduct').value,quantity:byId('demoQuantity').value,date:byId('demoDate').value,time:byId('demoTime').value,name:byId('demoName').value});
+                    state.date=o.pickup_date;el.orderDate.value=state.date;state.selectedStatus='all';el.searchInput.value='';dlg.close();await loadOrders(false);showToast(`${o.order_number}を模擬登録しました。本番への送信はありません。`);
+                  }else if(demoMode==='products'){demo.saveProduct(byId('demoEditProduct').value,{name:byId('demoProductName').value,price:byId('demoPrice').value,points:byId('demoPoints').value,visible:byId('demoVisible').checked,soldOut:byId('demoSold').checked});demoMsg.textContent='模擬保存しました。新規注文の商品選択に反映されます。';}
+                  else if(demoMode==='settings'){demo.saveSettings({shop_name:byId('demoShopName').value,open:byId('demoOpen').value,close:byId('demoClose').value,limit:byId('demoLimit').value,accepting:byId('demoAccepting').checked});await loadShop();demoMsg.textContent='模擬保存しました。新規注文の受付枠に反映されます。';}
+                }catch(err){demoMsg.textContent=err.message;}});
+                byId('demoCancel').addEventListener('click',()=>dlg.close());
+                function demoFilter(filter,scroll=false){state.selectedStatus=filter;el.searchInput.value='';renderTabs();renderOrders();if(scroll)byId('demoListHead').scrollIntoView({block:'start',behavior:'auto'});}
+                byId('demoBack').addEventListener('click',()=>{demoFilter('all');el.summaryGrid.scrollIntoView({block:'start',behavior:'auto'});});
+                document.querySelectorAll('[data-demo-view]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.demoView;if(v==='owner')demoFilter('all',true);else if(v==='kitchen')demoFilter('cooking_wait',true);else demoOpen(v);}));
+                byId('demoReset').addEventListener('click',async()=>{demo=demoCreate();state.date=demoToday();el.orderDate.value=state.date;state.selectedStatus='all';el.searchInput.value='';await loadShop();await loadOrders(false);showToast('架空データを初期化しました。');});
+                byId('demoExit').addEventListener('click',()=>el.logoutButton.click());
+          DPRO_TAKEOUT_EOF_1
+          cat > "$B/unit.js" <<'DPRO_TAKEOUT_EOF_2'
+          const assert=require('node:assert/strict');const fs=require('fs');const vm=require('vm');const ctx=vm.createContext({console});vm.runInContext(fs.readFileSync(__dirname+'/mock.js','utf8'),ctx);vm.runInContext(`
+          const now=new Date('2026-12-01T00:00:00Z'),m=demoCreate(now),today='2026-12-01',tomorrow='2026-12-02';let n=0;
+          const check=(label,ok)=>{if(!ok)throw Error(label);console.log('PASS',label);n++};const rejects=(fn)=>{try{fn();return false}catch{return true}};
+          check('Tokyo date',demoToday(now)===today);check('seed six',m.snapshot(today).summary.total===6);check('other date empty',m.snapshot(tomorrow).summary.total===0);check('summary ready',m.snapshot(today).summary.ready===1);check('status update',m.update('demo-1','confirmed').status==='confirmed');check('summary re-count',m.snapshot(today).summary.confirmed===2);check('finished blocked',rejects(()=>m.update('demo-6','received')));check('half-hour slots',m.slots(tomorrow,now).every(t=>t.endsWith(':00')||t.endsWith(':30')));check('past blocked',!demoFutureSlot(today,'08:30',now));check('invalid date blocked',!demoFutureSlot('2026-02-31','10:00',now));check('invalid minute blocked',!demoFutureSlot(tomorrow,'10:10',now));let order=m.add({source:'phone',productId:'p1',quantity:2,date:tomorrow,time:'10:00',name:'架空 A'},now);check('new order amount',order.total_amount===1560);check('cooking points',order.total_cooking_points===8);check('order date isolated',m.snapshot(tomorrow).summary.total===1);check('source preserved',order.channel_label==='電話');m.saveProduct('p1',{name:'変更弁当',price:800,points:3,visible:true,soldOut:true});check('sold out blocked',rejects(()=>m.add({source:'line',productId:'p1',quantity:1,date:tomorrow,time:'10:30',name:'架空'},now)));check('historical total immutable',m.snapshot(tomorrow).orders[0].total_amount===1560);m.saveSettings({shop_name:'変更店',open:'10:00',close:'18:00',limit:1,accepting:true});check('slot capacity',!m.slots(tomorrow,now).includes('10:00'));check('settings hours',!m.slots(tomorrow,now).includes('09:30'));m.saveSettings({shop_name:'停止店',open:'10:00',close:'18:00',limit:1,accepting:false});check('stop reception',m.slots(tomorrow,now).length===0);check('fresh reset',demoCreate(now).snapshot(today).summary.total===6);console.log(n+'/21 PASS');`,ctx);
+          DPRO_TAKEOUT_EOF_2
+          cat > "$B/patch.py" <<'DPRO_TAKEOUT_EOF_3'
+          from pathlib import Path
+          import re, subprocess, hashlib, sys
+          b=Path(__file__).parent
+          source=Path('owner.html').read_bytes()
+          assert hashlib.sha1(b'blob '+str(len(source)).encode()+b'\0'+source).hexdigest()=='3a70b5088a032d6f394b097e9923c752404fac9f','Source changed: stop, do not overwrite'
+          s=source.decode()
+          def rep(a,z,n=1):
+           global s
+           assert s.count(a)==n, f'anchor {a[:100]}: {s.count(a)} != {n}'
+           s=s.replace(a,z)
+          def sub(a,z,n=1):
+           global s
+           s,k=re.subn(a,lambda _:z,s,flags=re.S);assert k==n,(a,k)
+          rep('<title>DPRO テイクアウト 店舗管理</title>', '<title>DPRO TAKEOUT｜店舗管理 公開DEMO</title><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'; object-src \'none\'">')
+          rep('<link rel="stylesheet" href="./takeout-owner-next.css?v=takeout-16">','')
+          sub(r'<div id="dpro-product-demo-banner".*?</script>', '<div id="dpro-product-demo-banner" style="padding:10px;text-align:center;background:#fff4df;color:#754700;font-size:13px;font-weight:700">公開DEMO｜架空データ専用・本番・LINE接続なし</div>')
+          rep('<script src="./config.js"></script>','')
+          rep('<script src="./takeout-owner-next.js?v=takeout-16"></script>','')
+          rep('管理コードを入力してください。デモ用管理コードは1234です。','DEMOコード1234で体験できます。メール登録不要・架空データ専用です。')
+          rep('autocomplete="current-password"','autocomplete="off"')
+          css='''
+          [hidden]{display:none!important}.demo-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;width:min(1600px,calc(100% - 24px));margin:12px auto 30px;align-items:start}.demo-layout .shell{width:100%;min-width:0;padding:0}.demo-side{position:sticky;top:12px;display:flex;flex-direction:column;min-height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);overflow:auto;background:#164a38;color:#fff;border-radius:16px;padding:14px 10px;gap:5px}.demo-side strong{font-size:18px;padding:8px}.demo-side small{padding:0 8px 8px}.demo-side button,.demo-side a{display:block;width:100%;min-height:42px;text-align:left;font:inherit;font-weight:700;background:none;border:0;color:#fff;padding:10px;border-radius:8px;text-decoration:none;white-space:normal;overflow-wrap:anywhere}.demo-side button:hover,.demo-side button:focus-visible,.demo-side a:hover{background:#ffffff25}.demo-bottom{margin-top:auto;border-top:1px solid #ffffff55;padding-top:8px}.demo-layout .summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.summary-card{min-width:0;white-space:normal}.summary-card span,.summary-card strong,.summary-card small{display:block;line-height:1.35;overflow-wrap:anywhere}.summary-card span{font-size:14px}.summary-card strong{margin:6px 0;font-size:28px}.summary-card small{font-size:12px;color:var(--sub)}.demo-back{padding:10px 14px;border:1px solid #b4d0c2;background:white;border-radius:10px;color:#164a38;font-weight:700}.demo-dialog{border:1px solid #b6d1c2;border-radius:16px;width:min(570px,calc(100% - 24px));max-height:85dvh;overflow:auto;padding:20px;color:var(--ink);background:white}.demo-dialog::backdrop{background:#0008}.demo-dialog form,.demo-dialog #demoFields{display:grid;gap:10px}.demo-dialog label{display:grid;gap:4px;font-size:14px;font-weight:700}.demo-dialog input:not([type=checkbox]),.demo-dialog select{width:100%;border:1px solid #cbd9d0;padding:10px;border-radius:8px;min-height:42px;background:white}.demo-dialog .demo-check{display:flex;align-items:center}.demo-dialog button{padding:10px;border:1px solid #b4d0c2;background:#e7f2eb;border-radius:8px;font-weight:700}.demo-dialog #demoSubmit{background:#164a38;color:white}.demo-dialog #demoMessage{font-weight:700;min-height:1.4em}.demo-dialog p{font-size:14px;margin:4px 0}.demo-layout .top-actions #openReception,.demo-layout .top-actions #openProducts,.demo-layout .top-actions #openSettings,.demo-layout .top-actions #openCustomer{display:none}.demo-layout .section-head{scroll-margin-top:12px}.demo-layout .topbar{flex-wrap:wrap}.demo-layout .top-actions{justify-content:flex-start}.demo-layout .toolbar{grid-template-columns:minmax(130px,180px) minmax(0,1fr) auto}.login-overlay{z-index:100000!important}@media(max-width:950px){.demo-layout{grid-template-columns:1fr}.demo-side{position:static;min-height:auto;max-height:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.demo-side strong,.demo-side small,.demo-bottom{grid-column:1/-1}.demo-bottom{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.demo-side button,.demo-side a{font-size:13px}.demo-layout .toolbar{grid-template-columns:1fr 1fr}.demo-layout .toolbar .refresh-button{grid-column:1/-1}}@media(max-width:550px){.demo-layout{width:calc(100% - 16px)}.demo-layout .summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.demo-layout .toolbar{grid-template-columns:1fr}.demo-layout .topbar{padding:13px}.demo-side{grid-template-columns:repeat(2,minmax(0,1fr))}.demo-dialog{padding:12px}}
+          '''
+          rep('</style>',css+'</style>')
+          nav=[('owner','ダッシュボード・注文一覧'),('kitchen','厨房進行'),('reception','電話・店頭受付'),('products','商品管理'),('settings','店舗設定'),('customer','お客様注文体験')]
+          sidebar='<aside class="demo-side" aria-label="店舗管理メニュー"><strong>DPRO TAKEOUT</strong><small>店舗管理 / 公開DEMO</small>'+''.join(f'<button type="button" data-demo-view="{v}">{label}</button>' for v,label in nav)+'<div class="demo-bottom"><button type="button" data-demo-view="guide">操作ガイド</button><button type="button" id="demoReset">架空データを初期化</button><button type="button" id="demoExit">DEMO終了</button><a href="https://dpromstk2000-lab.github.io/dpro-line-systems-site/systems/takeout.html">製品ページへ戻る</a></div></aside>'
+          rep('<main class="shell">','<div class="demo-layout" id="demoLayout" hidden>'+sidebar+'<main class="shell">')
+          rep('</main>','</main></div><dialog id="demoDialog" class="demo-dialog" aria-labelledby="demoTitle"><h2 id="demoTitle"></h2><form id="demoForm"><div id="demoFields"></div><p id="demoMessage" role="status"></p><button id="demoSubmit" type="submit">模擬保存・登録</button><button id="demoCancel" type="button">閉じる</button></form></dialog>')
+          rep('<div class="section-head">','<div class="section-head" id="demoListHead"><button class="demo-back" type="button" id="demoBack" hidden>← 全注文に戻る</button>')
+          rep('<strong>${count}</strong>','<strong>${count}</strong><small>詳細を確認 →</small>')
+          rep('adminKey: sessionStorage.getItem("takeout_admin_key") || "",','adminKey: "",')
+          rep('sessionStorage.removeItem("takeout_admin_key");','',2)
+          rep('sessionStorage.setItem("takeout_admin_key", key);','')
+          rep('API_BASE_URL: "https://dpro-takeout-line-api.dpromstk2000.workers.dev",','API_BASE_URL: "https://isolated.invalid",')
+          sub(r'      async function apiFetch\(path, options = \{\}, params = \{\}\) \{.*?\n      function escapeHtml', '''      async function apiFetch(path, options = {}, params = {}) {
+                  if (state.adminKey !== '1234') {const e=new Error('DEMOコードは1234です。');e.status=401;throw e;}
+                  if(params.shop_code&&params.shop_code!=='takeout_demo')throw Error('DEMO専用です。');
+                  if(path==='/api/admin/orders'&&(!options.method||options.method==='GET'))return demo.snapshot(params.date);
+                  if(path==='/api/admin/orders/status'&&options.method==='PATCH'){const body=JSON.parse(options.body||'{}');if(body.shop_code!=='takeout_demo')throw Error('DEMO専用です。');return demo.update(body.order_id,body.status,body.note);}
+                  throw Error('この操作は公開DEMOの対象外です。');
+                }
+                function escapeHtml''')
+          sub(r'      async function loadShop\(\) \{.*?\n      async function loadOrders', '''      async function loadShop() {
+                  lineMessageState.shopName=demo.shop.shop_name;
+                  el.shopName.textContent=demo.shop.shop_name+'｜注文管理';
+                }
+                async function loadOrders''')
+          rep('el.loginOverlay.classList.add("hidden");','el.loginOverlay.classList.add("hidden");byId("demoLayout").hidden=false;')
+          rep('state.adminKey = key;','if(key!=="1234"){showToast("DEMOコードは1234です。","error");return;}\n        state.adminKey = key;')
+          rep('        await loadOrders();\n      });','''        await loadShop();
+                  await loadOrders();
+                  const v=new URLSearchParams(location.search).get('view');
+                  if(v==='kitchen')demoFilter('cooking_wait',true);
+                  else if(['reception','products','settings','customer','guide'].includes(v))demoOpen(v);
+                });''')
+          rep('      function renderTabs() {','      function renderTabs() {\n        byId("demoBack").hidden=state.selectedStatus==="all";')
+          rep('        state.selectedStatus = card.dataset.summaryStatus;\n        renderTabs();\n        renderOrders();','        demoFilter(card.dataset.summaryStatus,true);')
+          rep('        state.adminKey = "";\n        \n        el.adminKeyInput.value = "";','        state.adminKey = "";\n        demo=demoCreate();state.orders=[];state.summary={};state.selectedStatus="all";state.date=demoToday();el.orderDate.value=state.date;el.searchInput.value="";byId("demoLayout").hidden=true;\n        el.adminKeyInput.value = "";')
+          # Remove all live navigation in copied owner; existing controls delegate to local demo.
+          sub(r'      el.openReception.addEventListener\("click", \(\) => \{.*?\n      async function initialize\(\)', '''      el.openReception.addEventListener("click",()=>demoOpen('reception'));
+                el.openProducts.addEventListener("click",()=>demoOpen('products'));
+                el.openSettings.addEventListener("click",()=>demoOpen('settings'));
+                el.openCustomer.addEventListener("click",()=>demoOpen('customer'));
+          ''' +(b/'mock.js').read_text()+'\n'+(b/'ui.js').read_text()+'\n      async function initialize()')
+          rep('LINE公式チャットへ貼り付けて送信してください。','架空データの文面例です。実際のLINEへ送信しないでください。')
+          rep('✓ コピーしました。LINE公式チャットに貼り付けできます。','✓ 架空データの文面をコピーしました。実際のLINEへ送信しないでください。')
+          rep('LINE文面をコピーしました。貼り付けできます。','架空データの文面をコピーしました。実際のLINEへ送信しないでください。')
+          rep('STEP TAKEOUT-16 / TAKEOUT-16-OWNER-UNIFIED-20260721','PUBLIC DEMO / 架空データ専用・再読込で初期化')
+          assert not re.search(r'\bfetch\s*\(|sessionStorage|localStorage|window\.open\(|location\.href\s*=|<script\s+src|<link[^>]+stylesheet',s),'Unsafe network/storage/navigation found'
+          assert "connect-src 'none'" in s
+          scripts=re.findall(r'<script>(.*?)</script>',s,re.S);assert len(scripts)==1
+          (b/'generated.js').write_text(scripts[0]);subprocess.run(['node','--check',str(b/'generated.js')],check=True)
+          Path('owner-demo.html').write_text(s,encoding='utf-8')
+          print('PASS: existing owner order renderer reused, isolated demo, CSP and JS syntax, original owner unchanged')
+          DPRO_TAKEOUT_EOF_3
+          cat > "$B/browser_qa.py" <<'DPRO_TAKEOUT_EOF_4'
+          from playwright.sync_api import sync_playwright, expect
+          from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+          from threading import Thread
+          class Quiet(SimpleHTTPRequestHandler):
+              def log_message(self,*a): pass
+          server=ThreadingHTTPServer(('127.0.0.1',0),Quiet)
+          Thread(target=server.serve_forever,daemon=True).start()
+          url=f'http://127.0.0.1:{server.server_port}/owner-demo.html'
+          try:
+            with sync_playwright() as p:
+              browser=p.chromium.launch(headless=True)
+              for width,height in [(1440,1000),(820,1180),(390,844)]:
+                ctx=browser.new_context(viewport={'width':width,'height':height},timezone_id='Asia/Tokyo')
+                page=ctx.new_page(); errors=[]; requests=[]
+                page.on('pageerror',lambda e: errors.append(str(e)))
+                def route(r):
+                  if r.request.url.split('?')[0]==url:r.continue_()
+                  elif r.request.url.endswith('/favicon.ico'):r.fulfill(status=204,body='')
+                  else:requests.append(r.request.url);r.abort()
+                page.route('**/*',route)
+                def login(code='1234'):
+                  page.locator('#adminKeyInput').fill(code);page.locator('#loginButton').click()
+                def nav(view):page.locator(f'[data-demo-view="{view}"]').click()
+                def close():page.locator('#demoCancel').click()
+                def submit():page.locator('#demoSubmit').click()
+                page.goto(url);expect(page.locator('#loginOverlay')).to_be_visible();expect(page.locator('#demoLayout')).to_be_hidden()
+                login('0000');expect(page.locator('#loginOverlay')).to_be_visible();login();expect(page.locator('#demoLayout')).to_be_visible()
+                expect(page.locator('#orders .order-card')).to_have_count(6)
+                page.locator('[data-summary-status="ready"]').click();expect(page.locator('#orders .order-card')).to_have_count(1);expect(page.locator('#demoBack')).to_be_visible();page.locator('#demoBack').click();expect(page.locator('#orders .order-card')).to_have_count(6)
+                page.locator('#searchInput').fill('T-DEMO-001');expect(page.locator('#orders .order-card')).to_have_count(1);page.locator('#searchInput').fill('')
+                page.locator('[data-quick-order="demo-1"]').click();expect(page.locator('[data-quick-order="demo-1"]')).to_have_attribute('data-quick-status','cooking_wait')
+                nav('kitchen');expect(page.locator('#orders .order-card')).to_have_count(1);page.locator('[data-quick-order="demo-3"]').click();expect(page.locator('#orders .order-card')).to_have_count(0);page.locator('#demoBack').click()
+                nav('reception');expect(page.locator('#demoDialog')).to_be_visible();expect(page.locator('#demoTime option').first).to_be_attached();page.locator('#demoQuantity').fill('2');submit();expect(page.locator('#demoDialog')).to_be_hidden();expect(page.locator('#orders .order-card')).to_have_count(1);expect(page.locator('#orders')).to_contain_text('1,560円')
+                nav('products');page.locator('#demoPrice').fill('800');page.locator('#demoSold').check();submit();expect(page.locator('#demoMessage')).to_contain_text('模擬保存');close()
+                nav('customer');expect(page.locator('#demoProduct option[value="p1"]')).to_have_count(0);submit();expect(page.locator('#demoDialog')).to_be_hidden();expect(page.locator('#orders .order-card')).to_have_count(2);expect(page.locator('#orders')).to_contain_text('LINE受付')
+                nav('settings');page.locator('#demoShopName').fill('DEMO 設定変更店');page.locator('#demoAccepting').uncheck();submit();expect(page.locator('#demoMessage')).to_contain_text('模擬保存');close();expect(page.locator('#shopName')).to_contain_text('設定変更店')
+                nav('reception');expect(page.locator('#demoTime option')).to_have_count(0);close();nav('guide');expect(page.locator('#demoDialog')).to_contain_text('本番API通信はありません');close()
+                page.locator('#demoReset').click();expect(page.locator('#orders .order-card')).to_have_count(6);expect(page.locator('#shopName')).to_contain_text('DEMO テイクアウト店')
+                page.locator('[data-line-message-order="demo-1"]').click();expect(page.locator('#lineMessageOverlay')).to_be_visible();page.locator('#lineMessageClose').click();expect(page.locator('#lineMessageOverlay')).to_be_hidden()
+                assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+2'),f'viewport overflow {width}'
+                assert page.evaluate('() => {const ids=[...document.querySelectorAll("[id]")].map(x=>x.id);return new Set(ids).size===ids.length}'),'duplicate IDs'
+                page.locator('#demoExit').click();expect(page.locator('#loginOverlay')).to_be_visible();expect(page.locator('#demoLayout')).to_be_hidden()
+                page.goto(url+'?view=settings');login();expect(page.locator('#demoDialog')).to_be_visible();expect(page.locator('#demoTitle')).to_contain_text('店舗設定');close()
+                assert not requests,requests;assert not errors,errors
+                print(f'PASS {width}: login, summary/filter/back, search, kitchen status, reception/customer order, products, settings, reset, LINE preview, guide, direct entry, no duplicate IDs, zero network/errors')
+                ctx.close()
+              browser.close()
+          finally:server.shutdown()
+          DPRO_TAKEOUT_EOF_4
+          node --check "$B/mock.js"
+          node --check "$B/ui.js"
+          node "$B/unit.js"
+          python "$B/patch.py"
+          python "$B/browser_qa.py"
+          git diff --exit-code -- owner.html owner-ipad.html owner-reception.html owner-products.html owner-settings.html index.html member.html config.js
+      - name: Commit verified demo only
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- owner-demo.html
+          test "$(git diff --cached --name-only)" = 'owner-demo.html'
+          git commit -m 'TAKEOUT: isolated owner dashboard with order management'
+          git push origin HEAD:main
+      - name: Request Pages publication (verify separately)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo 'Explicit Pages request unavailable; verify automatic Pages deployment separately.'
