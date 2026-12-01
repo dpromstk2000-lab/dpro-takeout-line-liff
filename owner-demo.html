@@ -1,0 +1,1600 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f3ee">
+  <title>DPRO TAKEOUT｜店舗管理 公開DEMO</title><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <style>
+    :root {
+      --bg: #f7f3ee;
+      --card: #ffffff;
+      --ink: #2f2925;
+      --sub: #756b64;
+      --line: #e9dfd7;
+      --accent: #ec572f;
+      --accent-dark: #c94220;
+      --accent-soft: #fff0e8;
+      --green: #23865b;
+      --green-soft: #e9f7f0;
+      --blue: #2d6fbd;
+      --blue-soft: #eaf2fc;
+      --amber: #a66512;
+      --amber-soft: #fff5df;
+      --purple: #7555aa;
+      --purple-soft: #f1ecfb;
+      --red: #c8443d;
+      --red-soft: #fff0ef;
+      --gray-soft: #f1efed;
+      --shadow: 0 12px 34px rgba(64, 45, 32, 0.09);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top right, #ffe7d7 0, transparent 29%),
+        var(--bg);
+      font-family:
+        -apple-system, BlinkMacSystemFont, "Segoe UI",
+        "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      line-height: 1.55;
+    }
+
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+
+    .shell {
+      width: min(1440px, 100%);
+      margin: 0 auto;
+      padding: 18px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 18px 20px;
+      color: #fff;
+      background: linear-gradient(135deg, #ef643d, #c83e1d);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .brand small {
+      display: block;
+      font-weight: 900;
+      letter-spacing: .1em;
+      opacity: .85;
+    }
+
+    .brand h1 {
+      margin: 2px 0 0;
+      font-size: clamp(22px, 3vw, 31px);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .top-button {
+      border: 1px solid rgba(255,255,255,.35);
+      color: #fff;
+      background: rgba(255,255,255,.13);
+      border-radius: 12px;
+      padding: 10px 13px;
+      font-weight: 900;
+    }
+
+    .content {
+      display: grid;
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(170px, 220px) minmax(240px, 1fr) auto;
+      gap: 10px;
+      padding: 14px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .input, .select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      color: var(--ink);
+      padding: 11px 12px;
+      outline: none;
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+
+    .refresh-button {
+      border: 0;
+      border-radius: 12px;
+      color: #fff;
+      background: var(--accent);
+      padding: 11px 17px;
+      font-weight: 900;
+      min-width: 112px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .summary-card {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--card);
+      padding: 14px;
+      box-shadow: 0 7px 20px rgba(64, 45, 32, .06);
+    }
+
+    .summary-card span {
+      color: var(--sub);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .summary-card strong {
+      display: block;
+      margin-top: 2px;
+      font-size: 28px;
+      line-height: 1.2;
+    }
+
+    .summary-card.urgent { background: var(--red-soft); border-color: #efc8c4; }
+    .summary-card.cooking { background: var(--amber-soft); border-color: #f0d69c; }
+    .summary-card.ready { background: var(--green-soft); border-color: #bfe3d0; }
+
+    .status-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 0;
+      scrollbar-width: none;
+    }
+
+    .status-tabs::-webkit-scrollbar { display: none; }
+
+    .tab {
+      flex: 0 0 auto;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--sub);
+      padding: 9px 14px;
+      font-weight: 900;
+      font-size: 13px;
+    }
+
+    .tab.active {
+      color: #fff;
+      border-color: var(--accent);
+      background: var(--accent);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .section-head h2 { margin: 0; font-size: 21px; }
+    .section-head p { margin: 0; color: var(--sub); font-size: 12px; }
+
+    .orders {
+      display: grid;
+      gap: 12px;
+    }
+
+    .order-card {
+      display: grid;
+      grid-template-columns: 152px minmax(0, 1fr) 230px;
+      gap: 16px;
+      padding: 16px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-left: 7px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: 0 8px 24px rgba(64, 45, 32, .07);
+    }
+
+    .order-card[data-status="received"] { border-left-color: var(--red); }
+    .order-card[data-status="confirmed"] { border-left-color: var(--blue); }
+    .order-card[data-status="cooking_wait"] { border-left-color: var(--amber); }
+    .order-card[data-status="cooking"] { border-left-color: #e08022; }
+    .order-card[data-status="ready"] { border-left-color: var(--green); }
+    .order-card[data-status="picked_up"] { border-left-color: #7c8a83; }
+    .order-card[data-status="contact_required"] { border-left-color: var(--purple); }
+    .order-card[data-status="cancelled"],
+    .order-card[data-status="no_show"] { opacity: .72; }
+
+    .time-column {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-right: 1px dashed var(--line);
+      padding-right: 14px;
+    }
+
+    .pickup-time {
+      font-size: 31px;
+      font-weight: 950;
+      line-height: 1;
+    }
+
+    .order-number {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--sub);
+    }
+
+    .status-badge, .channel-badge {
+      align-self: flex-start;
+      display: inline-flex;
+      border-radius: 999px;
+      padding: 6px 9px;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .status-badge { background: var(--gray-soft); }
+    .status-received { color: #9c2f2a; background: var(--red-soft); }
+    .status-confirmed { color: #225d9d; background: var(--blue-soft); }
+    .status-cooking_wait, .status-cooking { color: #89530b; background: var(--amber-soft); }
+    .status-ready { color: #196a45; background: var(--green-soft); }
+    .status-contact_required { color: #624294; background: var(--purple-soft); }
+
+    .channel-badge {
+      color: var(--sub);
+      background: var(--gray-soft);
+    }
+
+    .order-main { min-width: 0; }
+
+    .customer-line {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-bottom: 9px;
+    }
+
+    .customer-name {
+      font-size: 18px;
+      font-weight: 950;
+    }
+
+    .phone {
+      color: var(--blue);
+      font-size: 13px;
+      font-weight: 800;
+      text-decoration: none;
+    }
+
+    .items {
+      display: grid;
+      gap: 7px;
+      margin: 10px 0;
+    }
+
+    .item-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 7px;
+      border-bottom: 1px dashed var(--line);
+    }
+
+    .item-row:last-child { border-bottom: 0; padding-bottom: 0; }
+
+    .item-name { font-weight: 900; }
+    .item-option { color: var(--sub); font-size: 11px; }
+
+    .note {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      color: #6c4c14;
+      background: var(--amber-soft);
+      font-size: 12px;
+    }
+
+    .order-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 11px;
+    }
+
+    .total {
+      font-size: 20px;
+      font-weight: 950;
+    }
+
+    .small-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .link-button {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      color: var(--sub);
+      background: #fff;
+      padding: 7px 9px;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .action-column {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      justify-content: center;
+    }
+
+    .next-button {
+      border: 0;
+      border-radius: 13px;
+      color: #fff;
+      background: var(--accent);
+      padding: 13px 12px;
+      font-weight: 950;
+      box-shadow: 0 7px 18px rgba(236, 87, 47, .19);
+    }
+
+    .next-button.ready-action { background: var(--green); }
+
+    .status-control {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+    }
+
+    .apply-button {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--ink);
+      background: #fff;
+      padding: 8px 10px;
+      font-weight: 900;
+    }
+
+    .updated {
+      min-height: 18px;
+      color: var(--sub);
+      text-align: center;
+      font-size: 10px;
+    }
+
+    .empty, .loading {
+      padding: 46px 20px;
+      text-align: center;
+      color: var(--sub);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .spinner {
+      width: 30px;
+      height: 30px;
+      margin: 0 auto 9px;
+      border: 3px solid #f1d9cd;
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .login-overlay {
+      position: fixed;
+      z-index: 100;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: rgba(41, 32, 27, .55);
+      backdrop-filter: blur(8px);
+    }
+
+    .login-overlay.hidden { display: none; }
+
+    .login-card {
+      width: min(420px, 100%);
+      padding: 24px;
+      border-radius: 22px;
+      background: #fff;
+      box-shadow: 0 22px 60px rgba(33, 24, 19, .28);
+    }
+
+    .login-card h2 { margin: 0; }
+    .login-card p { color: var(--sub); font-size: 13px; }
+    .login-card .input { margin: 8px 0 11px; }
+
+    .login-button {
+      width: 100%;
+      border: 0;
+      border-radius: 12px;
+      color: #fff;
+      background: var(--accent);
+      padding: 13px;
+      font-weight: 950;
+    }
+
+    .toast {
+      position: fixed;
+      z-index: 260;
+      left: 50%;
+      bottom: 24px;
+      transform: translate(-50%, 18px);
+      width: min(calc(100% - 32px), 620px);
+      padding: 13px 15px;
+      border-radius: 12px;
+      color: #fff;
+      background: #302721;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 900;
+      opacity: 0;
+      pointer-events: none;
+      transition: .23s ease;
+      box-shadow: var(--shadow);
+    }
+
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .toast.error { background: var(--red); }
+
+    .footer {
+      padding: 18px 0 4px;
+      color: #9b8f87;
+      text-align: center;
+      font-size: 10px;
+    }
+
+    @media (max-width: 1080px) {
+      .summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .order-card { grid-template-columns: 130px minmax(0, 1fr); }
+      .action-column {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: minmax(180px, 1fr) minmax(260px, 1fr);
+      }
+    }
+
+    @media (max-width: 700px) {
+      .shell { padding: 10px; }
+      .topbar { align-items: flex-start; flex-direction: column; border-radius: 18px; }
+      .toolbar { grid-template-columns: 1fr; }
+      .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .order-card { grid-template-columns: 1fr; }
+      .time-column {
+        border-right: 0;
+        border-bottom: 1px dashed var(--line);
+        padding-right: 0;
+        padding-bottom: 11px;
+      }
+      .action-column { grid-template-columns: 1fr; }
+      .pickup-time { font-size: 26px; }
+    }
+  
+    /* STEP TAKEOUT-10 LINE文面編集 */
+    .line-message-overlay{
+      position:fixed;z-index:180;inset:0;display:grid;place-items:center;
+      padding:18px;background:rgba(44,34,28,.62);backdrop-filter:blur(8px)
+    }
+    .line-message-overlay.hidden{display:none}
+    .line-message-modal{width:min(780px,100%);max-height:92vh;overflow:auto;border-radius:24px;background:#fff;box-shadow:0 26px 80px rgba(28,20,16,.34)}
+    .line-message-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:18px 20px;border-bottom:1px solid var(--line,#eadfd8)}
+    .line-message-head small{display:block;color:var(--accent,#ef572f);font-size:10px;font-weight:950;letter-spacing:.08em}
+    .line-message-head h2{margin:3px 0 0;font-size:23px}
+    .line-message-close{width:43px;height:43px;flex:none;border:0;border-radius:50%;background:#f1eeeb;font-size:21px}
+    .line-message-body{padding:18px 20px}
+    .line-message-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:13px 14px;border:1px solid var(--line,#eadfd8);border-radius:14px;background:#fffaf7}
+    .line-message-summary strong{font-size:15px}.line-message-summary span{color:var(--sub,#756a64);font-size:11px;line-height:1.6}
+    .line-message-label{margin:15px 0 7px;font-size:12px;font-weight:950}
+    .line-message-chips{display:flex;gap:7px;flex-wrap:wrap}
+    .line-message-chip{border:1px solid var(--line,#eadfd8);border-radius:999px;background:#fff;padding:8px 11px;color:var(--sub,#655b55);font-size:11px;font-weight:900}
+    .line-message-chip.active{border-color:var(--accent,#ef572f);color:#fff;background:var(--accent,#ef572f)}
+    .line-message-text{width:100%;min-height:310px;margin-top:10px;padding:15px;border:2px solid #d9e3ff;border-radius:16px;background:#fff;color:var(--ink,#241f1b);font:inherit;font-size:14px;line-height:1.75;resize:vertical;outline:none}
+    .line-message-text:focus{border-color:#2d65d8;box-shadow:0 0 0 4px rgba(45,101,216,.11)}
+    .line-message-help{margin:8px 0 0;color:var(--sub,#756a64);font-size:11px}
+    .line-message-footer{display:grid;grid-template-columns:auto auto minmax(180px,1fr);gap:8px;padding:14px 20px 18px;border-top:1px solid var(--line,#eadfd8)}
+    .line-message-footer button{min-height:46px;border-radius:12px;padding:10px 14px;font-weight:950}
+    .line-message-secondary{border:1px solid var(--line,#eadfd8);background:#fff;color:var(--ink,#241f1b)}
+    .line-message-copy{border:0;background:#24459a;color:#fff;transition:.18s ease}
+    .line-message-copy.copied{background:#168654;box-shadow:0 8px 20px rgba(22,134,84,.22)}
+    .line-message-copy:disabled{cursor:default;opacity:1}
+    .line-message-copy-status{
+      display:none;margin:10px 0 0;padding:11px 13px;border:1px solid #a8ddc4;
+      border-radius:12px;color:#12653f;background:#eaf8f1;font-size:12px;
+      font-weight:900;line-height:1.5
+    }
+    .line-message-copy-status.show{display:block}
+    .line-message-open{border:1px solid #d7c8be;border-radius:9px;background:#fff;color:#7a4b38;padding:7px 10px;font-size:11px;font-weight:950}
+    @media(max-width:640px){
+      .line-message-overlay{padding:0;align-items:end}.line-message-modal{max-height:96vh;border-radius:22px 22px 0 0}
+      .line-message-summary{grid-template-columns:1fr}.line-message-text{min-height:300px}
+      .line-message-footer{grid-template-columns:1fr 1fr}.line-message-copy{grid-column:1/-1}
+    }
+
+  
+[hidden]{display:none!important}.demo-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;width:min(1600px,calc(100% - 24px));margin:12px auto 30px;align-items:start}.demo-layout .shell{width:100%;min-width:0;padding:0}.demo-side{position:sticky;top:12px;display:flex;flex-direction:column;min-height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);overflow:auto;background:#164a38;color:#fff;border-radius:16px;padding:14px 10px;gap:5px}.demo-side strong{font-size:18px;padding:8px}.demo-side small{padding:0 8px 8px}.demo-side button,.demo-side a{display:block;width:100%;min-height:42px;text-align:left;font:inherit;font-weight:700;background:none;border:0;color:#fff;padding:10px;border-radius:8px;text-decoration:none;white-space:normal;overflow-wrap:anywhere}.demo-side button:hover,.demo-side button:focus-visible,.demo-side a:hover{background:#ffffff25}.demo-bottom{margin-top:auto;border-top:1px solid #ffffff55;padding-top:8px}.demo-layout .summary-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.summary-card{min-width:0;white-space:normal}.summary-card span,.summary-card strong,.summary-card small{display:block;line-height:1.35;overflow-wrap:anywhere}.summary-card span{font-size:14px}.summary-card strong{margin:6px 0;font-size:28px}.summary-card small{font-size:12px;color:var(--sub)}.demo-back{padding:10px 14px;border:1px solid #b4d0c2;background:white;border-radius:10px;color:#164a38;font-weight:700}.demo-dialog{border:1px solid #b6d1c2;border-radius:16px;width:min(570px,calc(100% - 24px));max-height:85dvh;overflow:auto;padding:20px;color:var(--ink);background:white}.demo-dialog::backdrop{background:#0008}.demo-dialog form,.demo-dialog #demoFields{display:grid;gap:10px}.demo-dialog label{display:grid;gap:4px;font-size:14px;font-weight:700}.demo-dialog input:not([type=checkbox]),.demo-dialog select{width:100%;border:1px solid #cbd9d0;padding:10px;border-radius:8px;min-height:42px;background:white}.demo-dialog .demo-check{display:flex;align-items:center}.demo-dialog button{padding:10px;border:1px solid #b4d0c2;background:#e7f2eb;border-radius:8px;font-weight:700}.demo-dialog #demoSubmit{background:#164a38;color:white}.demo-dialog #demoMessage{font-weight:700;min-height:1.4em}.demo-dialog p{font-size:14px;margin:4px 0}.demo-layout .top-actions #openReception,.demo-layout .top-actions #openProducts,.demo-layout .top-actions #openSettings,.demo-layout .top-actions #openCustomer{display:none}.demo-layout .section-head{scroll-margin-top:12px}.demo-layout .topbar{flex-wrap:wrap}.demo-layout .top-actions{justify-content:flex-start}.demo-layout .toolbar{grid-template-columns:minmax(130px,180px) minmax(0,1fr) auto}.login-overlay{z-index:100000!important}@media(max-width:950px){.demo-layout{grid-template-columns:1fr}.demo-side{position:static;min-height:auto;max-height:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.demo-side strong,.demo-side small,.demo-bottom{grid-column:1/-1}.demo-bottom{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.demo-side button,.demo-side a{font-size:13px}.demo-layout .toolbar{grid-template-columns:1fr 1fr}.demo-layout .toolbar .refresh-button{grid-column:1/-1}}@media(max-width:550px){.demo-layout{width:calc(100% - 16px)}.demo-layout .summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.demo-layout .toolbar{grid-template-columns:1fr}.demo-layout .topbar{padding:13px}.demo-side{grid-template-columns:repeat(2,minmax(0,1fr))}.demo-dialog{padding:12px}}
+</style>
+  
+</head>
+<body>
+  <div id="dpro-product-demo-banner" style="padding:10px;text-align:center;background:#fff4df;color:#754700;font-size:13px;font-weight:700">公開DEMO｜架空データ専用・本番・LINE接続なし</div>
+
+  <div id="loginOverlay" class="login-overlay">
+    <form id="loginForm" class="login-card">
+      <h2>店舗管理画面</h2>
+      <p>DEMOコード1234で体験できます。メール登録不要・架空データ専用です。</p>
+      <input id="adminKeyInput" class="input" type="password"
+             inputmode="numeric" autocomplete="off"
+             placeholder="管理コード">
+      <button id="loginButton" class="login-button" type="submit">
+        管理画面を開く
+      </button>
+    </form>
+  </div>
+
+  <div class="demo-layout" id="demoLayout" hidden><aside class="demo-side" aria-label="店舗管理メニュー"><strong>DPRO TAKEOUT</strong><small>店舗管理 / 公開DEMO</small><button type="button" data-demo-view="owner">ダッシュボード・注文一覧</button><button type="button" data-demo-view="kitchen">厨房進行</button><button type="button" data-demo-view="reception">電話・店頭受付</button><button type="button" data-demo-view="products">商品管理</button><button type="button" data-demo-view="settings">店舗設定</button><button type="button" data-demo-view="customer">お客様注文体験</button><div class="demo-bottom"><button type="button" data-demo-view="guide">操作ガイド</button><button type="button" id="demoReset">架空データを初期化</button><button type="button" id="demoExit">DEMO終了</button><a href="https://dpromstk2000-lab.github.io/dpro-line-systems-site/systems/takeout.html">製品ページへ戻る</a></div></aside><main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <small>DPRO TAKEOUT LINE</small>
+        <h1 id="shopName">店舗注文管理</h1>
+      </div>
+      <div class="top-actions">
+        <span id="lastUpdated">未更新</span>
+        <button id="openReception" class="top-button" type="button">電話・店頭受付</button>
+        <button id="openProducts" class="top-button" type="button">商品管理</button>
+        <button id="openSettings" class="top-button" type="button">店舗設定</button>
+        <button id="openCustomer" class="top-button" type="button">お客様画面</button>
+        <button id="logoutButton" class="top-button" type="button">ログアウト</button>
+      </div>
+    </header>
+
+    <div class="content">
+      <section class="toolbar">
+        <input id="orderDate" class="input" type="date">
+        <input id="searchInput" class="input" type="search"
+               placeholder="注文番号・お名前・電話番号で検索">
+        <button id="refreshButton" class="refresh-button" type="button">更新</button>
+      </section>
+
+      <section id="summaryGrid" class="summary-grid"></section>
+
+      <nav id="statusTabs" class="status-tabs" aria-label="注文状態"></nav>
+
+      <div class="section-head" id="demoListHead"><button class="demo-back" type="button" id="demoBack" hidden>← 全注文に戻る</button>
+        <div>
+          <h2>注文一覧</h2>
+          <p id="listDescription">本日の注文を受取時間順に表示します</p>
+        </div>
+        <p id="visibleCount">0件</p>
+      </div>
+
+      <section id="orders" class="orders">
+        <div class="loading">
+          <div class="spinner"></div>
+          注文を読み込み中
+        </div>
+      </section>
+    </div>
+
+    <footer class="footer">PUBLIC DEMO / 架空データ専用・再読込で初期化</footer>
+  </main></div><dialog id="demoDialog" class="demo-dialog" aria-labelledby="demoTitle"><h2 id="demoTitle"></h2><form id="demoForm"><div id="demoFields"></div><p id="demoMessage" role="status"></p><button id="demoSubmit" type="submit">模擬保存・登録</button><button id="demoCancel" type="button">閉じる</button></form></dialog>
+
+
+  <div id="lineMessageOverlay" class="line-message-overlay hidden" aria-hidden="true">
+    <div class="line-message-modal" role="dialog" aria-modal="true" aria-labelledby="lineMessageTitle">
+      <div class="line-message-head">
+        <div><small>DPRO TAKEOUT LINE</small><h2 id="lineMessageTitle">LINE文面を編集</h2></div>
+        <button id="lineMessageClose" class="line-message-close" type="button" aria-label="閉じる">×</button>
+      </div>
+      <div class="line-message-body">
+        <div id="lineMessageSummary" class="line-message-summary"></div>
+        <div class="line-message-label">文面の種類</div>
+        <div id="lineMessageTemplates" class="line-message-chips"></div>
+        <div class="line-message-label">文面を整える</div>
+        <div id="lineMessageTones" class="line-message-chips">
+          <button class="line-message-chip active" type="button" data-line-tone="normal">標準</button>
+          <button class="line-message-chip" type="button" data-line-tone="soft">やわらかめ</button>
+          <button class="line-message-chip" type="button" data-line-tone="short">短め</button>
+          <button class="line-message-chip" type="button" data-line-tone="polite">丁寧</button>
+        </div>
+        <textarea id="lineMessageText" class="line-message-text" maxlength="4000"></textarea>
+        <p class="line-message-help">この場で文面を直してからコピーできます。架空データの文面例です。実際のLINEへ送信しないでください。</p>
+        <div id="lineMessageCopyStatus"
+             class="line-message-copy-status"
+             role="status"
+             aria-live="polite">
+          ✓ 架空データの文面をコピーしました。実際のLINEへ送信しないでください。
+        </div>
+      </div>
+      <div class="line-message-footer">
+        <button id="lineMessageCancel" class="line-message-secondary" type="button">閉じる</button>
+        <button id="lineMessageReset" class="line-message-secondary" type="button">最初の文面に戻す</button>
+        <button id="lineMessageCopy" class="line-message-copy" type="button">編集後の文面をコピー</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  
+  <script>
+    (() => {
+      "use strict";
+
+      const config = {
+        VERSION: "TAKEOUT-10-R1-COPY-ACTION-FEEDBACK-20260712",
+        SHOP_CODE: "takeout_demo",
+        API_BASE_URL: "https://isolated.invalid",
+        ADMIN_KEY: "1234",
+        ...(window.DPRO_TAKEOUT_CONFIG || {}),
+      };
+
+      const statusDefinitions = [
+        ["all", "すべて"],
+        ["received", "未確認"],
+        ["confirmed", "確認済み"],
+        ["cooking_wait", "調理待ち"],
+        ["cooking", "調理中"],
+        ["ready", "受取待ち"],
+        ["picked_up", "受取済み"],
+        ["contact_required", "連絡待ち"],
+        ["cancelled", "キャンセル"],
+        ["no_show", "未受取"],
+      ];
+
+      const nextStatus = {
+        received: ["confirmed", "注文を確認済みにする"],
+        confirmed: ["cooking_wait", "調理待ちにする"],
+        cooking_wait: ["cooking", "調理を開始する"],
+        cooking: ["ready", "受取待ちにする"],
+        ready: ["picked_up", "受取済みにする"],
+      };
+
+      const state = {
+        adminKey: "",
+        date: "",
+        selectedStatus: "all",
+        orders: [],
+        summary: {},
+        loading: false,
+      };
+
+      const el = {
+        loginOverlay: document.getElementById("loginOverlay"),
+        loginForm: document.getElementById("loginForm"),
+        adminKeyInput: document.getElementById("adminKeyInput"),
+        loginButton: document.getElementById("loginButton"),
+        shopName: document.getElementById("shopName"),
+        lastUpdated: document.getElementById("lastUpdated"),
+        openReception: document.getElementById("openReception"),
+        openProducts: document.getElementById("openProducts"),
+        openSettings: document.getElementById("openSettings"),
+        openCustomer: document.getElementById("openCustomer"),
+        logoutButton: document.getElementById("logoutButton"),
+        orderDate: document.getElementById("orderDate"),
+        searchInput: document.getElementById("searchInput"),
+        refreshButton: document.getElementById("refreshButton"),
+        summaryGrid: document.getElementById("summaryGrid"),
+        statusTabs: document.getElementById("statusTabs"),
+        listDescription: document.getElementById("listDescription"),
+        visibleCount: document.getElementById("visibleCount"),
+        orders: document.getElementById("orders"),
+        toast: document.getElementById("toast"),
+      };
+
+      const yen = new Intl.NumberFormat("ja-JP");
+
+      function apiUrl(path, params = {}) {
+        const base = String(config.API_BASE_URL).replace(/\/+$/, "");
+        const url = new URL(`${base}${path}`);
+
+        Object.entries(params).forEach(([key, value]) => {
+          if (value !== undefined && value !== null && value !== "") {
+            url.searchParams.set(key, String(value));
+          }
+        });
+
+        return url.toString();
+      }
+
+      async function apiFetch(path, options = {}, params = {}) {
+        if (state.adminKey !== '1234') {const e=new Error('DEMOコードは1234です。');e.status=401;throw e;}
+        if(params.shop_code&&params.shop_code!=='takeout_demo')throw Error('DEMO専用です。');
+        if(path==='/api/admin/orders'&&(!options.method||options.method==='GET'))return demo.snapshot(params.date);
+        if(path==='/api/admin/orders/status'&&options.method==='PATCH'){const body=JSON.parse(options.body||'{}');if(body.shop_code!=='takeout_demo')throw Error('DEMO専用です。');return demo.update(body.order_id,body.status,body.note);}
+        throw Error('この操作は公開DEMOの対象外です。');
+      }
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#039;");
+      }
+
+      function formatYen(value) {
+        return `${yen.format(Number(value || 0))}円`;
+      }
+
+      function getTokyoDateString() {
+        return new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Tokyo",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date());
+      }
+
+      function formatDateLabel(dateString) {
+        const [year, month, day] = dateString.split("-").map(Number);
+        const date = new Date(Date.UTC(year, month - 1, day));
+        const dayName = ["日", "月", "火", "水", "木", "金", "土"][date.getUTCDay()];
+        return `${year}年${month}月${day}日（${dayName}）`;
+      }
+
+      function isValidDateString(value) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ""))) return false;
+        const [year, month, day] = String(value).split("-").map(Number);
+        const date = new Date(Date.UTC(year, month - 1, day));
+        return (
+          date.getUTCFullYear() === year &&
+          date.getUTCMonth() === month - 1 &&
+          date.getUTCDate() === day
+        );
+      }
+
+      function getInitialDate() {
+        const requested = new URLSearchParams(location.search).get("date");
+        return isValidDateString(requested)
+          ? requested
+          : getTokyoDateString();
+      }
+
+      function selectedDateOrderLabel() {
+        return state.date === getTokyoDateString()
+          ? "本日の注文"
+          : "選択日の注文";
+      }
+
+      function showToast(message, type = "normal") {
+        el.toast.textContent = message;
+        el.toast.className = `toast show${type === "error" ? " error" : ""}`;
+
+        clearTimeout(showToast.timer);
+        showToast.timer = setTimeout(() => {
+          el.toast.className = "toast";
+        }, 2500);
+      }
+
+      function statusLabel(status) {
+        return Object.fromEntries(statusDefinitions)[status] || status;
+      }
+
+      function statusClass(status) {
+        return `status-${status}`;
+      }
+
+      function renderSummary() {
+        const cards = [
+          ["total", selectedDateOrderLabel(), state.summary.total || 0, ""],
+          ["received", "未確認", state.summary.received || 0, "urgent"],
+          ["cooking_wait", "調理待ち", state.summary.cooking_wait || 0, "cooking"],
+          ["cooking", "調理中", state.summary.cooking || 0, "cooking"],
+          ["ready", "受取待ち", state.summary.ready || 0, "ready"],
+          ["picked_up", "受取済み", state.summary.picked_up || 0, ""],
+        ];
+
+        el.summaryGrid.innerHTML = cards
+          .map(([key, label, count, className]) => `
+            <button type="button"
+                    class="summary-card ${className}"
+                    data-summary-status="${key === "total" ? "all" : key}">
+              <span>${label}</span>
+              <strong>${count}</strong><small>詳細を確認 →</small>
+            </button>
+          `)
+          .join("");
+      }
+
+      function renderTabs() {
+        byId("demoBack").hidden=state.selectedStatus==="all";
+        el.statusTabs.innerHTML = statusDefinitions
+          .map(([status, label]) => {
+            const count =
+              status === "all"
+                ? state.summary.total || 0
+                : state.summary[status] || 0;
+
+            return `
+              <button type="button"
+                      class="tab${state.selectedStatus === status ? " active" : ""}"
+                      data-status-tab="${status}">
+                ${label} ${count}
+              </button>
+            `;
+          })
+          .join("");
+      }
+
+      function filteredOrders() {
+        const query = el.searchInput.value.trim().normalize("NFKC").toLowerCase();
+
+        return state.orders.filter((order) => {
+          const statusOk =
+            state.selectedStatus === "all" ||
+            order.status === state.selectedStatus;
+
+          if (!statusOk) return false;
+          if (!query) return true;
+
+          const haystack = [
+            order.order_number,
+            order.customer_name,
+            order.phone,
+            order.normalized_phone,
+          ]
+            .join(" ")
+            .normalize("NFKC")
+            .toLowerCase();
+
+          return haystack.includes(query);
+        });
+      }
+
+      function renderOrders() {
+        const orders = filteredOrders();
+        el.visibleCount.textContent = `${orders.length}件`;
+        el.listDescription.textContent =
+          `${formatDateLabel(state.date)}の注文を受取時間順に表示`;
+
+        if (orders.length === 0) {
+          el.orders.innerHTML = `
+            <div class="empty">
+              該当する注文はありません。
+            </div>
+          `;
+          return;
+        }
+
+        el.orders.innerHTML = orders.map(renderOrderCard).join("");
+      }
+
+      function renderOrderCard(order) {
+        const itemHtml = (order.items || [])
+          .map((item) => `
+            <div class="item-row">
+              <div>
+                <div class="item-name">
+                  ${escapeHtml(item.product_name)} ×${item.quantity}
+                </div>
+                ${item.option_summary
+                  ? `<div class="item-option">${escapeHtml(item.option_summary)}</div>`
+                  : ""}
+              </div>
+              <strong>${formatYen(item.line_total)}</strong>
+            </div>
+          `)
+          .join("");
+
+        const next = nextStatus[order.status];
+        const nextButton = next
+          ? `
+            <button type="button"
+                    class="next-button${next[0] === "picked_up" ? " ready-action" : ""}"
+                    data-quick-order="${order.id}"
+                    data-quick-status="${next[0]}">
+              ${next[1]}
+            </button>
+          `
+          : "";
+
+        const statusOptions = statusDefinitions
+          .filter(([status]) => status !== "all")
+          .map(([status, label]) => `
+            <option value="${status}"${order.status === status ? " selected" : ""}>
+              ${label}
+            </option>
+          `)
+          .join("");
+
+        return `
+          <article class="order-card" data-status="${order.status}">
+            <div class="time-column">
+              <div class="pickup-time">${escapeHtml(order.pickup_time)}</div>
+              <div class="order-number">${escapeHtml(order.order_number)}</div>
+              <span class="status-badge ${statusClass(order.status)}">
+                ${escapeHtml(order.status_label || statusLabel(order.status))}
+              </span>
+              <span class="channel-badge">
+                ${escapeHtml(order.channel_label || "LINE")}受付
+              </span>
+            </div>
+
+            <div class="order-main">
+              <div class="customer-line">
+                <span class="customer-name">${escapeHtml(order.customer_name)}</span>
+                ${(order.phone || order.normalized_phone)
+                  ? `<a class="phone" href="tel:${escapeHtml(order.normalized_phone || order.phone)}">
+                      ${escapeHtml(order.phone || order.normalized_phone)}
+                    </a>`
+                  : ""}
+              </div>
+
+              <div class="items">${itemHtml}</div>
+
+              ${order.customer_note
+                ? `<div class="note"><strong>ご要望：</strong>${escapeHtml(order.customer_note)}</div>`
+                : ""}
+
+              <div class="order-bottom">
+                <span class="total">${formatYen(order.total_amount)}</span>
+                <div class="small-actions">
+                  <button type="button" class="link-button"
+                          data-copy="${escapeHtml(order.order_number)}">
+                    注文番号コピー
+                  </button>
+                  ${(order.phone || order.normalized_phone)
+                    ? `<button type="button" class="link-button"
+                               data-copy="${escapeHtml(order.phone || order.normalized_phone)}">
+                         電話番号コピー
+                       </button>`
+                    : ""}
+                  <button type="button" class="line-message-open"
+                          data-line-message-order="${order.id}">
+                    LINE文面
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="action-column">
+              ${nextButton}
+              <div class="status-control">
+                <select class="select" data-status-select="${order.id}">
+                  ${statusOptions}
+                </select>
+                <button type="button" class="apply-button"
+                        data-apply-order="${order.id}">
+                  更新
+                </button>
+              </div>
+              <div class="updated">
+                更新：${escapeHtml(formatUpdatedAt(order.updated_at))}
+              </div>
+            </div>
+          </article>
+        `;
+      }
+
+      function formatUpdatedAt(value) {
+        if (!value) return "-";
+
+        try {
+          return new Intl.DateTimeFormat("ja-JP", {
+            timeZone: "Asia/Tokyo",
+            hour: "2-digit",
+            minute: "2-digit",
+          }).format(new Date(value));
+        } catch {
+          return "-";
+        }
+      }
+
+      async function loadShop() {
+        lineMessageState.shopName=demo.shop.shop_name;
+        el.shopName.textContent=demo.shop.shop_name+'｜注文管理';
+      }
+      async function loadOrders(showLoading = true) {
+        if (state.loading) return;
+
+        state.loading = true;
+        el.refreshButton.disabled = true;
+        el.refreshButton.textContent = "更新中...";
+
+        if (showLoading) {
+          el.orders.innerHTML = `
+            <div class="loading">
+              <div class="spinner"></div>
+              注文を読み込み中
+            </div>
+          `;
+        }
+
+        try {
+          const data = await apiFetch(
+            "/api/admin/orders",
+            {},
+            {
+              shop_code: config.SHOP_CODE,
+              date: state.date,
+            },
+          );
+
+          state.orders = data.orders || [];
+          state.summary = data.summary || {};
+
+          renderSummary();
+          renderTabs();
+          renderOrders();
+
+          el.lastUpdated.textContent =
+            `更新 ${new Intl.DateTimeFormat("ja-JP", {
+              timeZone: "Asia/Tokyo",
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+            }).format(new Date())}`;
+
+          el.loginOverlay.classList.add("hidden");byId("demoLayout").hidden=false;
+        } catch (error) {
+          if (error.status === 401) {
+            state.adminKey = "";
+            
+            el.loginOverlay.classList.remove("hidden");
+            el.adminKeyInput.focus();
+            showToast("管理コードを確認してください。", "error");
+          } else {
+            el.orders.innerHTML = `
+              <div class="empty">${escapeHtml(error.message)}</div>
+            `;
+            showToast(error.message, "error");
+          }
+        } finally {
+          state.loading = false;
+          el.refreshButton.disabled = false;
+          el.refreshButton.textContent = "更新";
+        }
+      }
+
+      async function updateStatus(orderId, newStatus) {
+        const order = state.orders.find((item) => item.id === orderId);
+        if (!order || order.status === newStatus) {
+          showToast("注文状態に変更はありません。");
+          return;
+        }
+
+        let note = "";
+
+        if (newStatus === "cancelled") {
+          const confirmed = window.confirm(
+            `${order.order_number}をキャンセルにしますか？`,
+          );
+          if (!confirmed) return;
+          note = window.prompt("キャンセル理由（任意）", "") || "";
+        }
+
+        if (newStatus === "no_show") {
+          const confirmed = window.confirm(
+            `${order.order_number}を未受取にしますか？`,
+          );
+          if (!confirmed) return;
+        }
+
+        const buttons = [
+          ...document.querySelectorAll(
+            `[data-quick-order="${orderId}"], [data-apply-order="${orderId}"]`,
+          ),
+        ];
+
+        buttons.forEach((button) => {
+          button.disabled = true;
+          button.dataset.originalText = button.textContent;
+          button.textContent = "更新中...";
+        });
+
+        try {
+          const data = await apiFetch(
+            "/api/admin/orders/status",
+            {
+              method: "PATCH",
+              body: JSON.stringify({
+                shop_code: config.SHOP_CODE,
+                order_id: orderId,
+                status: newStatus,
+                note,
+              }),
+            },
+          );
+
+          showToast(
+            `${data.order_number}を「${data.status_label}」に変更しました。`,
+          );
+          await loadOrders(false);
+        } catch (error) {
+          showToast(error.message, "error");
+        } finally {
+          buttons.forEach((button) => {
+            button.disabled = false;
+            button.textContent =
+              button.dataset.originalText || "更新";
+          });
+        }
+      }
+
+      async function copyText(value) {
+        try {
+          await navigator.clipboard.writeText(value);
+          showToast(`コピーしました：${value}`);
+        } catch {
+          const textarea = document.createElement("textarea");
+          textarea.value = value;
+          document.body.appendChild(textarea);
+          textarea.select();
+          document.execCommand("copy");
+          textarea.remove();
+          showToast(`コピーしました：${value}`);
+        }
+      }
+
+
+      const lineMessageState = {
+        order: null,
+        template: "reception",
+        tone: "normal",
+        shopName: "DPRO テイクアウト デモ店",
+      };
+
+      const lineMessageTemplates = [
+        ["reception", "注文受付"],
+        ["confirmed", "確認済み"],
+        ["cooking", "調理開始"],
+        ["ready", "準備完了"],
+        ["pickup_check", "受取確認"],
+        ["change", "時間変更"],
+        ["cancelled", "キャンセル"],
+        ["no_show", "未受取連絡"],
+      ];
+
+      const lineMessageEl = {
+        overlay: document.getElementById("lineMessageOverlay"),
+        close: document.getElementById("lineMessageClose"),
+        cancel: document.getElementById("lineMessageCancel"),
+        reset: document.getElementById("lineMessageReset"),
+        copy: document.getElementById("lineMessageCopy"),
+        copyStatus: document.getElementById("lineMessageCopyStatus"),
+        summary: document.getElementById("lineMessageSummary"),
+        templates: document.getElementById("lineMessageTemplates"),
+        tones: document.getElementById("lineMessageTones"),
+        text: document.getElementById("lineMessageText"),
+      };
+
+      function lineNotify(message, type = "normal") {
+        if (typeof showToast === "function") showToast(message, type);
+        else if (typeof toast === "function") toast(message, type);
+      }
+
+      function lineEscape(value) {
+        return String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#039;");
+      }
+
+      function lineDateLabel(value) {
+        if (!value) return "";
+        const [year, month, day] = String(value).split("-").map(Number);
+        if (!year || !month || !day) return String(value);
+        return new Intl.DateTimeFormat("ja-JP", {
+          timeZone: "Asia/Tokyo",
+          year: "numeric",
+          month: "long",
+          day: "numeric",
+          weekday: "short",
+        }).format(new Date(Date.UTC(year, month - 1, day, 12)));
+      }
+
+      function lineMoney(value) {
+        return `${new Intl.NumberFormat("ja-JP").format(Number(value || 0))}円`;
+      }
+
+      function lineOrderItems(order, compact = false) {
+        const items = Array.isArray(order?.items) ? order.items : [];
+        if (!items.length) return "商品情報なし";
+        const values = items.map((item) => {
+          const option = item.option_summary ? `（${item.option_summary}）` : "";
+          return `${item.product_name || "商品"} ×${Number(item.quantity || 1)}${option}`;
+        });
+        return compact ? values.join("、") : values.join("\n");
+      }
+
+      function lineDefaultTemplate(status) {
+        if (status === "confirmed") return "confirmed";
+        if (["cooking_wait", "cooking"].includes(status)) return "cooking";
+        if (status === "ready") return "ready";
+        if (status === "cancelled") return "cancelled";
+        if (["contact_required", "no_show"].includes(status)) return "no_show";
+        if (status === "picked_up") return "pickup_check";
+        return "reception";
+      }
+
+      function lineBuildMessage(order, template, tone = "normal") {
+        const customer = String(order?.customer_name || "お客様").trim();
+        const shop = String(
+          lineMessageState.shopName || state?.shop?.shop_name || "DPRO テイクアウト デモ店"
+        ).trim();
+        const number = String(order?.order_number || "-");
+        const pickup = `${lineDateLabel(order?.pickup_date)} ${order?.pickup_time || ""}`.trim();
+        const items = lineOrderItems(order, false);
+        const compactItems = lineOrderItems(order, true);
+        const total = lineMoney(order?.total_amount);
+        const payment = String(order?.payment_method || "店頭支払い");
+
+        if (tone === "short") {
+          const shortBodies = {
+            reception: `ご注文を承りました。\n注文番号：${number}\n受取：${pickup}\n商品：${compactItems}`,
+            confirmed: `ご注文内容を確認しました。\n注文番号：${number}\n受取：${pickup}\n商品：${compactItems}`,
+            cooking: `ご注文の商品を調理しています。\n注文番号：${number}\n受取予定：${pickup}`,
+            ready: `ご注文の商品が準備できました。\n注文番号：${number}\n受取予定：${pickup}`,
+            pickup_check: `本日の受取予定の確認です。\n注文番号：${number}\n受取予定：${pickup}`,
+            change: `受取日時についてご連絡です。\n現在の予定：${pickup}\n変更希望はご返信ください。`,
+            cancelled: `ご注文のキャンセルを承りました。\n注文番号：${number}\n受取予定：${pickup}`,
+            no_show: `ご注文の商品をお預かりしています。\n注文番号：${number}\n受取予定：${pickup}\nご来店予定をご返信ください。`,
+          };
+          return `${customer}様\n\n${shop}です。\n${shortBodies[template] || shortBodies.reception}`;
+        }
+
+        const intro = tone === "polite"
+          ? `${customer}様\n\nいつもご利用いただき、誠にありがとうございます。\n${shop}です。`
+          : tone === "soft"
+            ? `${customer}様\n\nご注文ありがとうございます。${shop}です。`
+            : `${customer}様\n\n${shop}です。`;
+
+        const details = `注文番号：${number}\n受取日時：${pickup}\n商品：\n${items}\n合計：${total}\nお支払い：${payment}`;
+        const bodies = {
+          reception: `テイクアウトのご注文を承りました。\n\n${details}\n\n変更やキャンセルがある場合は、お早めに店舗へご連絡ください。`,
+          confirmed: `ご注文内容を確認しました。\n\n${details}\n\n受取時間に合わせて商品をご用意いたします。`,
+          cooking: `ご注文の商品を調理しています。\n\n${details}\n\n受取予定時刻に合わせて仕上げております。`,
+          ready: `ご注文の商品が準備できました。\n\n${details}\n\nご来店をお待ちしております。`,
+          pickup_check: `本日のテイクアウト注文の受取予定について確認です。\n\n${details}\n\n予定時刻に変更がある場合は、店舗へご連絡ください。`,
+          change: `受取日時についてご連絡です。\n\n現在の受取予定：${pickup}\n注文番号：${number}\n商品：${compactItems}\n\n受取日時の変更をご希望の場合は、ご希望の日時をご返信ください。`,
+          cancelled: `ご注文のキャンセルを承りました。\n\n注文番号：${number}\n受取予定：${pickup}\n商品：${compactItems}\n合計：${total}\n\nまたのご利用をお待ちしております。`,
+          no_show: `ご注文の商品を店舗でお預かりしています。\n\n注文番号：${number}\n受取予定：${pickup}\n商品：${compactItems}\n\n受取予定時刻を過ぎています。ご来店予定を店舗へご連絡ください。`,
+        };
+
+        let ending = "";
+        if (tone === "soft") ending = "\n\nお気をつけてお越しください。";
+        if (tone === "polite") ending = "\n\nご確認のほど、何卒よろしくお願いいたします。";
+        return `${intro}\n${bodies[template] || bodies.reception}${ending}`;
+      }
+
+      function lineRenderTemplateButtons() {
+        lineMessageEl.templates.innerHTML = lineMessageTemplates
+          .map(([key, label]) => `
+            <button type="button"
+                    class="line-message-chip${lineMessageState.template === key ? " active" : ""}"
+                    data-line-template="${key}">${label}</button>
+          `).join("");
+        lineMessageEl.tones.querySelectorAll("[data-line-tone]").forEach((button) => {
+          button.classList.toggle("active", button.dataset.lineTone === lineMessageState.tone);
+        });
+      }
+
+      function lineApplyGeneratedMessage() {
+        if (!lineMessageState.order) return;
+        lineRenderTemplateButtons();
+        lineMessageEl.text.value = lineBuildMessage(
+          lineMessageState.order,
+          lineMessageState.template,
+          lineMessageState.tone,
+        );
+      }
+
+      function openLineMessageEditor(order) {
+        if (!order) return;
+        lineMessageState.order = order;
+        lineMessageState.template = lineDefaultTemplate(order.status);
+        lineMessageState.tone = "normal";
+        const status = order.status_label || (typeof statusLabel === "function" ? statusLabel(order.status) : order.status || "受付済み");
+        lineMessageEl.summary.innerHTML = `
+          <div><strong>${lineEscape(order.customer_name || "お客様")}様</strong><br>
+          <span>${lineEscape(order.order_number || "-")}・${lineEscape(lineDateLabel(order.pickup_date))} ${lineEscape(order.pickup_time || "")}</span></div>
+          <span>${lineEscape(status || "")}</span>
+        `;
+        lineApplyGeneratedMessage();
+        clearTimeout(lineMessageEl.copy.resetTimer);
+        lineMessageEl.copy.disabled = false;
+        lineMessageEl.copy.classList.remove("copied");
+        lineMessageEl.copy.textContent = "編集後の文面をコピー";
+        lineMessageEl.copyStatus.classList.remove("show");
+        lineMessageEl.overlay.classList.remove("hidden");
+        lineMessageEl.overlay.setAttribute("aria-hidden", "false");
+        setTimeout(() => lineMessageEl.text.focus(), 30);
+      }
+
+      function closeLineMessageEditor() {
+        lineMessageEl.overlay.classList.add("hidden");
+        lineMessageEl.overlay.setAttribute("aria-hidden", "true");
+      }
+
+      async function lineCopyText(value) {
+        try {
+          await navigator.clipboard.writeText(value);
+        } catch {
+          const area = document.createElement("textarea");
+          area.value = value;
+          area.style.position = "fixed";
+          area.style.opacity = "0";
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand("copy");
+          area.remove();
+        }
+      }
+
+      lineMessageEl.templates.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-line-template]");
+        if (!button) return;
+        lineMessageState.template = button.dataset.lineTemplate;
+        lineMessageState.tone = "normal";
+        lineApplyGeneratedMessage();
+      });
+      lineMessageEl.tones.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-line-tone]");
+        if (!button) return;
+        lineMessageState.tone = button.dataset.lineTone;
+        lineApplyGeneratedMessage();
+      });
+      lineMessageEl.reset.addEventListener("click", () => {
+        lineMessageState.tone = "normal";
+        lineApplyGeneratedMessage();
+      });
+      lineMessageEl.copy.addEventListener("click", async () => {
+        const text = lineMessageEl.text.value.trim();
+        if (!text) {
+          lineNotify("コピーする文面を入力してください。", "error");
+          lineMessageEl.text.focus();
+          return;
+        }
+
+        const originalText = "編集後の文面をコピー";
+        lineMessageEl.copy.disabled = true;
+        lineMessageEl.copy.textContent = "コピー中...";
+
+        try {
+          await lineCopyText(text);
+
+          lineMessageEl.copy.classList.add("copied");
+          lineMessageEl.copy.textContent = "コピーしました ✓";
+          lineMessageEl.copyStatus.classList.add("show");
+          lineNotify("架空データの文面をコピーしました。実際のLINEへ送信しないでください。");
+
+          clearTimeout(lineMessageEl.copy.resetTimer);
+          lineMessageEl.copy.resetTimer = setTimeout(() => {
+            lineMessageEl.copy.disabled = false;
+            lineMessageEl.copy.classList.remove("copied");
+            lineMessageEl.copy.textContent = originalText;
+            lineMessageEl.copyStatus.classList.remove("show");
+          }, 3200);
+        } catch {
+          lineMessageEl.copy.disabled = false;
+          lineMessageEl.copy.classList.remove("copied");
+          lineMessageEl.copy.textContent = originalText;
+          lineMessageEl.copyStatus.classList.remove("show");
+          lineNotify("コピーできませんでした。文面を選択してコピーしてください。", "error");
+        }
+      });
+      lineMessageEl.close.addEventListener("click", closeLineMessageEditor);
+      lineMessageEl.cancel.addEventListener("click", closeLineMessageEditor);
+      lineMessageEl.overlay.addEventListener("click", (event) => {
+        if (event.target === lineMessageEl.overlay) closeLineMessageEditor();
+      });
+
+      el.loginForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const key = el.adminKeyInput.value.trim();
+        if (!key) {
+          showToast("管理コードを入力してください。", "error");
+          return;
+        }
+
+        if(key!=="1234"){showToast("DEMOコードは1234です。","error");return;}
+        state.adminKey = key;
+        
+        await loadShop();
+        await loadOrders();
+        const v=new URLSearchParams(location.search).get('view');
+        if(v==='kitchen')demoFilter('cooking_wait',true);
+        else if(['reception','products','settings','customer','guide'].includes(v))demoOpen(v);
+      });
+
+      el.refreshButton.addEventListener("click", () => loadOrders());
+
+      el.orderDate.addEventListener("change", () => {
+        state.date = el.orderDate.value;
+        state.selectedStatus = "all";
+        loadOrders();
+      });
+
+      el.searchInput.addEventListener("input", renderOrders);
+
+      el.statusTabs.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-status-tab]");
+        if (!button) return;
+
+        state.selectedStatus = button.dataset.statusTab;
+        renderTabs();
+        renderOrders();
+      });
+
+      el.summaryGrid.addEventListener("click", (event) => {
+        const card = event.target.closest("[data-summary-status]");
+        if (!card) return;
+
+        demoFilter(card.dataset.summaryStatus,true);
+      });
+
+      el.orders.addEventListener("click", (event) => {
+        const quick = event.target.closest("[data-quick-order]");
+        const apply = event.target.closest("[data-apply-order]");
+        const copy = event.target.closest("[data-copy]");
+        const lineMessage = event.target.closest("[data-line-message-order]");
+
+        if (quick) {
+          updateStatus(
+            quick.dataset.quickOrder,
+            quick.dataset.quickStatus,
+          );
+          return;
+        }
+
+        if (apply) {
+          const select = document.querySelector(
+            `[data-status-select="${apply.dataset.applyOrder}"]`,
+          );
+          if (select) {
+            updateStatus(apply.dataset.applyOrder, select.value);
+          }
+          return;
+        }
+
+        if (copy) {
+          copyText(copy.dataset.copy);
+          return;
+        }
+
+        if (lineMessage) {
+          const order = state.orders.find((item) => item.id === lineMessage.dataset.lineMessageOrder);
+          openLineMessageEditor(order);
+        }
+      });
+
+      el.logoutButton.addEventListener("click", () => {
+        state.adminKey = "";
+        demo=demoCreate();state.orders=[];state.summary={};state.selectedStatus="all";state.date=demoToday();el.orderDate.value=state.date;el.searchInput.value="";byId("demoLayout").hidden=true;
+        el.adminKeyInput.value = "";
+        el.loginOverlay.classList.remove("hidden");
+        el.adminKeyInput.focus();
+      });
+
+      el.openReception.addEventListener("click",()=>demoOpen('reception'));
+      el.openProducts.addEventListener("click",()=>demoOpen('products'));
+      el.openSettings.addEventListener("click",()=>demoOpen('settings'));
+      el.openCustomer.addEventListener("click",()=>demoOpen('customer'));
+// Independent, memory-only demo. No browser storage or network.
+const demoStatuses = ['received','confirmed','cooking_wait','cooking','ready','picked_up','contact_required','cancelled','no_show'];
+const demoStatusNames = Object.fromEntries(demoStatuses.map((s,i)=>[s,['未確認','確認済み','調理待ち','調理中','受取待ち','受取済み','連絡待ち','キャンセル','未受取'][i]]));
+const demoChannels = {line:'LINE',phone:'電話',counter:'店頭'};
+function demoToday(now=new Date()) { return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(now); }
+function demoValidDate(date) { if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false; const d=new Date(date+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===date; }
+function demoFutureSlot(date,time,now=Date.now()) {return demoValidDate(date)&&/^(?:[01]\d|2[0-3]):(?:00|30)$/.test(time)&&new Date(`${date}T${time}:00+09:00`).getTime()>Number(now);}
+function demoCreate(now=new Date()) {
+ const shop={shop_name:'DEMO テイクアウト店',accepting:true,open:'09:00',close:'19:00',limit:6};
+ const products=[{id:'p1',name:'彩り日替わり弁当',price:780,points:4,visible:true,soldOut:false},{id:'p2',name:'特製からあげ弁当',price:720,points:5,visible:true,soldOut:false},{id:'p3',name:'野菜カレー',price:680,points:3,visible:true,soldOut:false},{id:'p4',name:'だし巻き玉子',price:420,points:2,visible:true,soldOut:false}];
+ const today=demoToday(now);let counter=6;
+ const orders=['received','confirmed','cooking_wait','cooking','ready','picked_up'].map((status,i)=>{const p=products[i%products.length],quantity=i===2?2:1,source=['line','phone','counter'][i%3];return {id:`demo-${i+1}`,order_number:`T-DEMO-${String(i+1).padStart(3,'0')}`,customer_name:`サンプル ${String.fromCharCode(65+i)}`,phone:'',normalized_phone:'',pickup_date:today,pickup_time:['11:00','11:30','12:00','12:30','13:00','13:30'][i],status,status_label:demoStatusNames[status],order_source:source,channel_label:demoChannels[source],total_amount:p.price*quantity,total_cooking_points:p.points*quantity,payment_method:'店頭支払い',customer_note:'',updated_at:now.toISOString(),items:[{product_name:p.name,quantity,line_total:p.price*quantity,option_summary:''}]};});
+ function snapshot(date){const list=orders.filter(o=>o.pickup_date===date).sort((a,b)=>a.pickup_time.localeCompare(b.pickup_time));const summary=Object.fromEntries(demoStatuses.map(s=>[s,0]));summary.total=list.length;for(const o of list)summary[o.status]++;return {ok:true,orders:JSON.parse(JSON.stringify(list)),summary};}
+ function update(id,status,note=''){const o=orders.find(x=>x.id===id);if(!o||!demoStatuses.includes(status))throw Error('注文または状態が正しくありません。');if(['picked_up','cancelled','no_show'].includes(o.status)&&o.status!==status)throw Error('完了した注文はこのDEMOでは変更できません。');o.status=status;o.status_label=demoStatusNames[status];o.updated_at=new Date().toISOString();if(note)o.customer_note=String(note).slice(0,300);return {ok:true,order_number:o.order_number,status,status_label:o.status_label};}
+ function slots(date,clock=Date.now()){if(!shop.accepting||!demoValidDate(date))return [];const out=[];for(let m=0;m<1440;m+=30){const t=`${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;if(t<shop.open||t>=shop.close||!demoFutureSlot(date,t,clock))continue;const used=orders.filter(o=>o.pickup_date===date&&o.pickup_time===t&&!['cancelled','no_show'].includes(o.status)).length;if(used<shop.limit)out.push(t);}return out;}
+ function add({source,productId,quantity,date,time,name},clock=Date.now()){if(!Object.hasOwn(demoChannels,source)||!shop.accepting||!slots(date,clock).includes(time))throw Error('受付中の未来の30分枠を選択してください。');const p=products.find(x=>x.id===productId&&x.visible&&!x.soldOut);quantity=Number(quantity);if(!p||!Number.isInteger(quantity)||quantity<1||quantity>20||!String(name||'').trim())throw Error('商品・数量・架空のお名前を確認してください。');const n=++counter;const o={id:`demo-${n}`,order_number:`T-DEMO-${String(n).padStart(3,'0')}`,customer_name:String(name).trim().slice(0,60),phone:'',normalized_phone:'',pickup_date:date,pickup_time:time,status:'received',status_label:demoStatusNames.received,order_source:source,channel_label:demoChannels[source],total_amount:p.price*quantity,total_cooking_points:p.points*quantity,payment_method:'店頭支払い',customer_note:'',updated_at:new Date(clock).toISOString(),items:[{product_name:p.name,quantity,line_total:p.price*quantity,option_summary:''}]};orders.push(o);return o;}
+ function saveProduct(id,values){const p=products.find(x=>x.id===id);const price=Number(values.price),points=Number(values.points);if(!p||!String(values.name).trim()||!Number.isInteger(price)||price<0||price>100000||!Number.isInteger(points)||points<1||points>100)throw Error('商品名・価格・調理ポイントを確認してください。');Object.assign(p,{name:String(values.name).trim().slice(0,80),price,points,visible:!!values.visible,soldOut:!!values.soldOut});return p;}
+ function saveSettings(v){const limit=Number(v.limit);if(!String(v.shop_name).trim()||! /^(?:[01]\d|2[0-3]):(?:00|30)$/.test(v.open)||! /^(?:[01]\d|2[0-3]):(?:00|30)$/.test(v.close)||v.open>=v.close||!Number.isInteger(limit)||limit<1||limit>50)throw Error('店舗名・30分単位の営業時間・受付上限を確認してください。');Object.assign(shop,{shop_name:String(v.shop_name).trim().slice(0,80),open:v.open,close:v.close,limit,accepting:!!v.accepting});return shop;}
+ return {shop,products,orders,snapshot,update,slots,add,saveProduct,saveSettings};
+}
+
+      let demo=demoCreate();
+      let demoMode='owner';
+      const byId=id=>document.getElementById(id);
+      const dlg=byId('demoDialog');
+      const fields=byId('demoFields');
+      const demoMsg=byId('demoMessage');
+      function demoOpen(kind){
+        if(state.adminKey!=='1234')return;
+        demoMode=kind;demoMsg.textContent='';
+        byId('demoTitle').textContent={reception:'電話・店頭受付（模擬）',customer:'お客様の注文体験（簡易模擬）',products:'商品管理（模擬）',settings:'店舗設定（模擬）',guide:'操作ガイド'}[kind];
+        byId('demoSubmit').hidden=kind==='guide';
+        if(kind==='reception'||kind==='customer'){
+          const tomorrow=new Date(Date.now()+86400000),date=demoToday(tomorrow);
+          fields.innerHTML=`<p>架空注文のみ登録します。実在する個人情報は入力しないでください。写真・商品オプション・決済はこの簡易DEMOの対象外です。</p><label>受付方法<select id="demoSource" ${kind==='customer'?'disabled':''}><option value="${kind==='customer'?'line':'phone'}">${kind==='customer'?'LINE':'電話'}</option>${kind==='customer'?'':'<option value="counter">店頭</option>'}</select></label><label>架空のお名前<input id="demoName" required maxlength="60" value="サンプル 新規"></label><label>受取日<input id="demoDate" type="date" required min="${demoToday()}" value="${date}"></label><label>30分受取枠<select id="demoTime" required></select></label><label>商品<select id="demoProduct" required></select></label><label>数量<input id="demoQuantity" type="number" min="1" max="20" step="1" required value="1"></label><p id="demoAmount"></p>`;
+          byId('demoProduct').innerHTML=demo.products.filter(p=>p.visible&&!p.soldOut).map(p=>`<option value="${p.id}">${escapeHtml(p.name)}（${formatYen(p.price)}）</option>`).join('');
+          const slots=()=>{byId('demoTime').innerHTML=demo.slots(byId('demoDate').value).map(t=>`<option>${t}</option>`).join('');if(!byId('demoTime').options.length)demoMsg.textContent='受付可能な枠がありません。';else demoMsg.textContent='';};
+          const price=()=>{const p=demo.products.find(x=>x.id===byId('demoProduct').value);byId('demoAmount').textContent=p?`合計 ${formatYen(p.price*Number(byId('demoQuantity').value||0))} ／ 調理ポイント ${p.points*Number(byId('demoQuantity').value||0)}`:'受付可能な商品がありません。';};
+          byId('demoDate').addEventListener('change',slots);byId('demoProduct').addEventListener('change',price);byId('demoQuantity').addEventListener('input',price);slots();price();
+        }else if(kind==='products'){
+          fields.innerHTML=`<p>商品名・価格・調理ポイント・公開・売り切れを模擬保存します。写真のアップロードは行いません。</p><label>商品<select id="demoEditProduct">${demo.products.map(p=>`<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('')}</select></label><label>商品名<input id="demoProductName" required maxlength="80"></label><label>価格（円）<input id="demoPrice" type="number" required min="0" max="100000" step="1"></label><label>調理ポイント<input id="demoPoints" type="number" required min="1" max="100" step="1"></label><label class="demo-check"><input id="demoVisible" type="checkbox">公開する</label><label class="demo-check"><input id="demoSold" type="checkbox">売り切れ</label>`;
+          const fill=()=>{const p=demo.products.find(x=>x.id===byId('demoEditProduct').value);byId('demoProductName').value=p.name;byId('demoPrice').value=p.price;byId('demoPoints').value=p.points;byId('demoVisible').checked=p.visible;byId('demoSold').checked=p.soldOut;};byId('demoEditProduct').addEventListener('change',fill);fill();
+        }else if(kind==='settings'){
+          fields.innerHTML=`<p>この模擬設定は新規の架空注文にのみ反映されます。実店舗の営業設定には接続しません。</p><label>店舗名<input id="demoShopName" required maxlength="80"></label><label>受付開始（30分単位）<input id="demoOpen" type="time" step="1800" required></label><label>受付終了（30分単位）<input id="demoClose" type="time" step="1800" required></label><label>1枠の注文上限（件）<input id="demoLimit" type="number" min="1" max="50" required></label><label class="demo-check"><input id="demoAccepting" type="checkbox">注文受付中</label><p>休業日・曜日別枠・調理能力の詳細設定は既存実運用画面で対応します。</p>`;
+          byId('demoShopName').value=demo.shop.shop_name;byId('demoOpen').value=demo.shop.open;byId('demoClose').value=demo.shop.close;byId('demoLimit').value=demo.shop.limit;byId('demoAccepting').checked=demo.shop.accepting;
+        }else{fields.innerHTML='<p>左メニューから注文一覧、厨房進行、電話・店頭受付、商品管理、店舗設定を確認できます。</p><p>集計カードを選択すると該当注文に絞り込まれます。「全注文に戻る」で元の一覧へ戻ります。厨房進行は注文一覧の状態フィルターで操作します。</p><p>架空の注文は同じ画面内で反映します。LINE文面はコピー例だけで、送信・決済・本番API通信はありません。再読み込み・DEMO終了で初期状態に戻ります。</p>';}
+        if(!dlg.open)dlg.showModal();
+      }
+      byId('demoForm').addEventListener('submit',async e=>{e.preventDefault();demoMsg.textContent='';try{
+        if(demoMode==='reception'||demoMode==='customer'){
+          const o=demo.add({source:byId('demoSource').value,productId:byId('demoProduct').value,quantity:byId('demoQuantity').value,date:byId('demoDate').value,time:byId('demoTime').value,name:byId('demoName').value});
+          state.date=o.pickup_date;el.orderDate.value=state.date;state.selectedStatus='all';el.searchInput.value='';dlg.close();await loadOrders(false);showToast(`${o.order_number}を模擬登録しました。本番への送信はありません。`);
+        }else if(demoMode==='products'){demo.saveProduct(byId('demoEditProduct').value,{name:byId('demoProductName').value,price:byId('demoPrice').value,points:byId('demoPoints').value,visible:byId('demoVisible').checked,soldOut:byId('demoSold').checked});demoMsg.textContent='模擬保存しました。新規注文の商品選択に反映されます。';}
+        else if(demoMode==='settings'){demo.saveSettings({shop_name:byId('demoShopName').value,open:byId('demoOpen').value,close:byId('demoClose').value,limit:byId('demoLimit').value,accepting:byId('demoAccepting').checked});await loadShop();demoMsg.textContent='模擬保存しました。新規注文の受付枠に反映されます。';}
+      }catch(err){demoMsg.textContent=err.message;}});
+      byId('demoCancel').addEventListener('click',()=>dlg.close());
+      function demoFilter(filter,scroll=false){state.selectedStatus=filter;el.searchInput.value='';renderTabs();renderOrders();if(scroll)byId('demoListHead').scrollIntoView({block:'start',behavior:'auto'});}
+      byId('demoBack').addEventListener('click',()=>{demoFilter('all');el.summaryGrid.scrollIntoView({block:'start',behavior:'auto'});});
+      document.querySelectorAll('[data-demo-view]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.demoView;if(v==='owner')demoFilter('all',true);else if(v==='kitchen')demoFilter('cooking_wait',true);else demoOpen(v);}));
+      byId('demoReset').addEventListener('click',async()=>{demo=demoCreate();state.date=demoToday();el.orderDate.value=state.date;state.selectedStatus='all';el.searchInput.value='';await loadShop();await loadOrders(false);showToast('架空データを初期化しました。');});
+      byId('demoExit').addEventListener('click',()=>el.logoutButton.click());
+
+      async function initialize() {
+        state.date = getInitialDate();
+        el.orderDate.value = state.date;
+
+        await loadShop().catch(() => {});
+
+        if (state.adminKey) {
+          await loadOrders();
+        } else {
+          el.loginOverlay.classList.remove("hidden");
+          el.adminKeyInput.focus();
+        }
+      }
+
+      initialize();
+
+      window.setInterval(() => {
+        if (state.adminKey && !state.loading) {
+          loadOrders(false);
+        }
+      }, 60_000);
+    })();
+  </script>
+  
+</body>
+</html>
