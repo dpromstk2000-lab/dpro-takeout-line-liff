@@ -1,0 +1,93 @@
+name: DPRO TAKEOUT R13C isolated browser QA
+on:
+  push:
+    branches: [takeout-r13c-qa]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-qa:
+    if: github.ref == 'refs/heads/takeout-r13c-qa'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser and Japanese fonts
+        run: |
+          python -m pip install playwright pymupdf
+          python -m playwright install --with-deps chromium
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Check syntax
+        run: |
+          node --check takeout-r13-support.js
+          node --check takeout-r13-guide-data.js
+          node --check takeout-r13-guide.js
+      - name: Run isolated browser QA (no external API calls)
+        run: |
+          python - <<'PYQA'
+          from pathlib import Path
+          from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+          from functools import partial
+          from threading import Thread
+          from playwright.sync_api import sync_playwright
+          import json,fitz,traceback
+          root=Path.cwd(); out=root/'r13-qa-evidence';out.mkdir(exist_ok=True)
+          base='https://takeout-qa.example/';results=[];blocked=[];errs=[]
+          def check(name,fn):
+           try: fn();results.append({'test':name,'status':'PASS'})
+           except Exception as e:results.append({'test':name,'status':'FAIL','reason':str(e)[:600]})
+           print(results[-1],flush=True)
+          with sync_playwright() as pw:
+           b=pw.chromium.launch(args=['--no-sandbox']);c=b.new_context(viewport={'width':1440,'height':900});
+           def route(r):
+            if r.request.url.startswith(base) and r.request.method=='GET':
+             f=root/r.request.url[len(base):].split('?')[0];r.fulfill(path=str(f)) if f.is_file() else r.fulfill(status=404,body='not found')
+            else:blocked.append({'url':r.request.url.split('?')[0],'method':r.request.method});r.abort()
+           c.route('**/*',route);c.on('page',lambda p:p.on('pageerror',lambda e:errs.append(str(e))))
+           p=c.new_page();p.set_default_timeout(3500)
+           def demo(width):
+            p.set_viewport_size({'width':width,'height':900 if width>=768 else 700});p.goto(base+'owner-demo.html');p.locator('#adminKeyInput').fill('1234');p.locator('#loginButton').click();p.locator('#demoLayout').wait_for(state='visible');assert p.locator('.r13-entry').count()==1;assert p.locator('.demo-bottom').locator('button').last.inner_text()=='操作サポート';assert p.locator('.r13-modal').is_hidden();p.locator('.r13-entry').click();assert p.locator('.r13-card').count()==3;assert p.locator('.r13-modal').is_visible();assert p.locator('.r13-grid').evaluate('e=>getComputedStyle(e).gridTemplateColumns.split(" ").length')==(3 if width>650 else 1);p.screenshot(path=str(out/f'demo-popup-{width}.png'));p.keyboard.press('Escape');assert p.locator('.r13-modal').is_hidden();p.locator('.r13-entry').click();p.locator('#r13-start').click();p.locator('.r13-tut').wait_for(state='visible');
+            for i in range(10):
+             assert p.locator('.r13-tut-copy strong').inner_text().startswith(f'{i+1} / 10');m=p.locator('.r13-mark').bounding_box();a=p.locator('.r13-tut').bounding_box();assert a['x']>=0 and a['y']>=0 and a['x']+a['width']<=width+1 and a['y']+a['height']<=p.viewport_size['height']+1,(i,a);assert min(m['x']+m['width'],a['x']+a['width'])-max(m['x'],a['x'])<=1 or min(m['y']+m['height'],a['y']+a['height'])-max(m['y'],a['y'])<=1,(i,m,a);p.locator('.r13-tut-actions button').last.click()
+            assert p.locator('.r13-tut').is_hidden();p.locator('.r13-entry').click();
+            with p.expect_popup() as pop:p.locator('.r13-blue').click()
+            g=pop.value;g.wait_for_load_state();assert '管理者PC' in g.locator('#roleTitle').inner_text();g.close();
+            with p.expect_popup() as pop:p.locator('.r13-yellow').click()
+            g=pop.value;g.wait_for_load_state();assert '管理者PC' in g.locator('#roleTitle').inner_text();g.close();p.keyboard.press('Escape')
+           for width in [1440,768,390,320]:check(f'DEMO popup/tab/10 steps {width}px',lambda w=width:demo(w))
+           # verify support DOM on other pages without login bypass; do not execute any business actions
+           pages={'owner.html':'owner','owner-ipad.html':'kitchen','owner-reception.html':'reception','owner-products.html':'products','owner-settings.html':'settings','index.html':'customer','member.html':'member','system-check.html':'system'}
+           for file,role in pages.items():
+            def role_test():
+             p.goto(base+file,wait_until='domcontentloaded');assert p.locator('.r13-entry').count()==1;assert p.locator('.r13-modal').count()==1;assert p.locator('.r13-blue').get_attribute('href')=='./guide-center.html?role='+role;assert p.locator('.r13-green').get_attribute('href')=='./owner-demo.html?r13tutorial=1';assert p.locator('.r13-yellow').get_attribute('href')=='./takeout-print.html?role='+role
+            check(f'{file} support DOM/role destinations',role_test)
+           p.set_viewport_size({'width':320,'height':700})
+           for role in pages.values():
+            def guide_test():
+             p.goto(base+'guide-center.html?role='+role);n=p.locator('#taskSelect option').count();assert n>0;assert p.locator('#taskSelect').is_visible();assert p.evaluate('document.documentElement.scrollWidth<=innerWidth');
+             for i in range(n):p.locator('#taskSelect').select_option(str(i));assert p.locator('#content h2').first.inner_text().startswith(f'{i+1}.')
+            check(f'{role} mobile guide all tasks',guide_test)
+           p.set_viewport_size({'width':1440,'height':900})
+           for role in pages.values():
+            for mode in ['quick','detail']:
+             def pdf_test():
+              p.goto(base+'takeout-print.html?role='+role);p.locator('#'+mode).click();p.evaluate('window.__printed=0;window.print=()=>window.__printed++');p.locator('#print').click();assert p.evaluate('window.__printed')==1;path=out/f'{role}-{mode}.pdf';p.pdf(path=str(path),prefer_css_page_size=True,print_background=True);doc=fitz.open(path);assert len(doc)==1 if mode=='quick' else len(doc)>0;assert all(abs(pg.rect.width-595.28)<2 and abs(pg.rect.height-841.89)<2 for pg in doc);assert all(len(pg.get_text().strip())>20 for pg in doc);headings=p.locator('#content article h3').all_inner_texts();txt=''.join(pg.get_text() for pg in doc).replace(' ','').replace('\n','');assert all(h.replace(' ','') in txt for h in headings),headings;doc.close()
+             check(f'{role} {mode} print/PDF A4',pdf_test)
+           b.close()
+          (out/'qa.json').write_text(json.dumps({'results':results,'blocked':blocked,'pageerrors':errs},ensure_ascii=False,indent=2));print('SUMMARY',sum(x['status']=='PASS' for x in results),len(results),'blocked',len(blocked),'errors',errs[:10],flush=True)
+
+          assert all(x["status"]=="PASS" for x in results), "isolated QA failed"
+          assert not any(x["method"] not in ["GET","HEAD","OPTIONS"] for x in blocked), "write attempt blocked"
+          assert not errs, "page JS errors"
+          PYQA
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: takeout-r13c-isolated-qa
+          path: r13-qa-evidence/
+          if-no-files-found: warn
