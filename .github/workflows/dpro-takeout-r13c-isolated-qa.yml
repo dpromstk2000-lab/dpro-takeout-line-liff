@@ -39,7 +39,7 @@ jobs:
           base='https://takeout-qa.example/';results=[];blocked=[];errs=[]
           def check(name,fn):
            try: fn();results.append({'test':name,'status':'PASS'})
-           except Exception as e:results.append({'test':name,'status':'FAIL','reason':str(e)[:600]})
+           except Exception as e:results.append({'test':name,'status':'FAIL','reason':traceback.format_exc()[-1600:]})
            print(results[-1],flush=True)
           with sync_playwright() as pw:
            b=pw.chromium.launch(args=['--no-sandbox']);c=b.new_context(viewport={'width':1440,'height':900});
@@ -75,7 +75,25 @@ jobs:
            for role in pages.values():
             for mode in ['quick','detail']:
              def pdf_test():
-              p.goto(base+'takeout-print.html?role='+role);p.locator('#'+mode).click();p.evaluate('window.__printed=0;window.print=()=>window.__printed++');p.locator('#print').click();assert p.evaluate('window.__printed')==1;path=out/f'{role}-{mode}.pdf';p.pdf(path=str(path),prefer_css_page_size=True,print_background=True);doc=fitz.open(path);assert len(doc)==1 if mode=='quick' else len(doc)>0;assert all(abs(pg.rect.width-595.28)<2 and abs(pg.rect.height-841.89)<2 for pg in doc);assert all(len(pg.get_text().strip())>20 for pg in doc);headings=p.locator('#content article h3').all_inner_texts();txt=''.join(pg.get_text() for pg in doc).replace(' ','').replace('\n','');assert all(h.replace(' ','') in txt for h in headings),headings;doc.close()
+              p.goto(base+'takeout-print.html?role='+role)
+              p.locator('#'+mode).click()
+              p.evaluate('() => { window.__printed=0; window.print=()=>{window.__printed++;}; }')
+              assert p.evaluate('() => window.__printed')==0, 'print hook must start at zero'
+              p.locator('#print').click()
+              count=p.evaluate('() => window.__printed')
+              # Generate evidence even if the print-button assertion fails.
+              p.evaluate('() => document.fonts.ready')
+              path=out/f'{role}-{mode}.pdf'
+              p.pdf(path=str(path),prefer_css_page_size=True,print_background=True)
+              with fitz.open(path) as doc:
+               assert (len(doc)==1 if mode=='quick' else len(doc)>0), f'{role} {mode}: page count {len(doc)}'
+               assert all(abs(pg.rect.width-595.28)<2 and abs(pg.rect.height-841.89)<2 for pg in doc), 'PDF not A4'
+               assert all(len(pg.get_text().strip())>20 for pg in doc), 'blank PDF page'
+               headings=p.locator('#content article h3').all_inner_texts()
+               txt=''.join(''.join(pg.get_text().split()) for pg in doc)
+               missing=[h for h in headings if ''.join(h.split()) not in txt]
+               assert headings and not missing, f'missing printed headings: {missing}'
+              assert count==1, f'expected one print invocation, got {count}'
              check(f'{role} {mode} print/PDF A4',pdf_test)
            b.close()
           (out/'qa.json').write_text(json.dumps({'results':results,'blocked':blocked,'pageerrors':errs},ensure_ascii=False,indent=2));print('SUMMARY',sum(x['status']=='PASS' for x in results),len(results),'blocked',len(blocked),'errors',errs[:10],flush=True)
