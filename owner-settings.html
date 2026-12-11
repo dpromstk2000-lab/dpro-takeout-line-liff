@@ -19,6 +19,7 @@
     .login{position:fixed;inset:0;z-index:100;background:rgba(44,34,27,.58);display:grid;place-items:center;padding:20px}.login-card{width:min(420px,100%);background:#fff;border-radius:20px;padding:23px;box-shadow:0 28px 80px rgba(0,0,0,.22)}.login-card h2{margin:0 0 8px}.login-card p{color:var(--muted);font-size:13px}.login-card .primary{width:100%;margin-top:10px}.toast{position:fixed;left:50%;bottom:25px;transform:translate(-50%,20px);background:#2f251f;color:#fff;border-radius:999px;padding:11px 18px;font-weight:800;opacity:0;pointer-events:none;transition:.2s;z-index:120}.toast.show{opacity:1;transform:translate(-50%,0)}.toast.error{background:#a83b34}.footer{text-align:center;color:#9a8d84;font-size:10px;padding:18px}
     @media(max-width:1050px){.layout{grid-template-columns:1fr}.side{position:static;max-height:none;overflow:visible;padding-right:0}.desktop-index{display:none}.mobile-index{display:block}.summary{grid-template-columns:repeat(2,1fr)}}@media(max-width:720px){.app{padding:9px}.topbar{align-items:flex-start;flex-direction:column;padding:18px}.title{font-size:24px}.top-actions{justify-content:flex-start}.summary{grid-template-columns:1fr 1fr}.grid2,.grid3{grid-template-columns:1fr}.weekday-list{grid-template-columns:repeat(4,1fr)}.closed-form{grid-template-columns:1fr}.slot-table{grid-template-columns:1fr}.slot-row{grid-template-columns:70px 1fr 100px}.layout{display:block}.side{margin-top:14px}.mobile-index-card{grid-template-columns:1fr}.mobile-index-card label{display:none}}
   </style>
+<link rel="stylesheet" href="./takeout-r13-support.css?v=R13C">
 </head>
 <body>
   <div id="dpro-product-demo-banner" style="display:none;position:sticky;top:0;z-index:99999;padding:10px 14px;text-align:center;background:#fff2e9;border-bottom:1px solid #f2b99f;color:#9a3412;font-size:12px;font-weight:900;">
@@ -355,5 +356,6 @@
     initializeUi();initializeSectionNavigation();if(state.adminKey){load().catch(e=>{toast(e.message,"error");el.loginOverlay.classList.remove("hidden")})}else el.loginOverlay.classList.remove("hidden");
   })();
   </script>
+<script src="./takeout-r13-support.js?v=R13C"></script>
 </body>
 </html>
